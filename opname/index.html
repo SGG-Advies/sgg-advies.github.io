@@ -219,7 +219,14 @@ function renderLogin(){
     if (!email.endsWith("@sggadvies.nl")) { $("#lm").innerHTML = `<div class="melding fout">Gebruik je @sggadvies.nl-adres.</div>`; return; }
     $("#lm").innerHTML = `<div class="melding">Bezig met inloggen…</div>`;
     const { data, error } = await sb.auth.signInWithPassword({ email, password: pw });
-    if (error) { $("#lm").innerHTML = `<div class="melding fout">Inloggen mislukt. Controleer je e-mailadres en wachtwoord.</div>`; return; }
+    if (error) {
+      const m = (error.message||"").toLowerCase();
+      const uitleg = m.includes("invalid login") ? "E-mailadres of wachtwoord klopt niet, of dit account bestaat nog niet in Supabase."
+        : m.includes("not confirmed") ? "Dit account is nog niet bevestigd. Bevestig de gebruiker in Supabase (Authentication → Users)."
+        : m.includes("api key") || m.includes("apikey") ? "De Supabase-sleutel in de app klopt niet."
+        : m.includes("fetch") ? "Geen verbinding met Supabase."
+        : "Inloggen mislukt.";
+      $("#lm").innerHTML = `<div class="melding fout">${uitleg}<br><small>Melding van Supabase: ${esc(error.message)}</small></div>`; return; }
     state.user = data.user; render();
   };
 }
