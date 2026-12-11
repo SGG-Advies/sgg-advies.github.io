@@ -120,6 +120,20 @@ tbody tr{cursor:pointer}tbody tr:hover{background:#eef5f6}
 .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:3px}
 .kies{border:1px solid var(--lijn);background:#fff}.kies:hover{border-color:var(--petrol)}
 @media(max-width:640px){.mc{min-height:70px;padding:3px}.mev{font-size:0;height:6px;padding:0}.mev b{display:none}.agnav h1{font-size:18px;margin:6px 0 0;width:100%}}
+.flyer{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px}
+.kaartvak{position:relative;background:#dfe5e6;border-radius:3px;overflow:hidden}#kaart{height:min(72vh,760px);min-height:420px}
+.kaartbalk{position:absolute;z-index:500;top:10px;left:54px;right:10px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none}
+.kaartbalk>*{pointer-events:auto}.kaartbalk input{flex:1 1 220px;min-height:40px;border:1px solid #b9c2c6;box-shadow:0 1px 4px rgba(0,0,0,.15);font-size:15px}
+.kaartbalk .btn{background:#fff;color:var(--petrol);border-color:#b9c2c6;box-shadow:0 1px 4px rgba(0,0,0,.15);min-height:40px}
+.kaarthint{position:absolute;z-index:500;bottom:12px;left:50%;transform:translateX(-50%);background:rgba(23,63,74,.88);color:#fff;font-size:14px;padding:7px 12px;border-radius:3px;white-space:nowrap}
+.legenda{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;font-size:13px;color:var(--grijs);margin:0 0 10px}.legenda i{display:inline-block;width:22px;height:4px;vertical-align:middle;margin-right:6px;border-radius:2px}
+.fl-lijst{background:#fff;border-radius:3px;padding:14px;max-height:min(72vh,760px);overflow:auto}
+.fl-lijst h2{margin:0 0 4px;font-size:15px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--petrol)}
+.fl-cijfer{font-size:28px;font-weight:600;color:var(--petrol-d);line-height:1.1}.fl-rij{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-top:1px solid var(--lijn);cursor:pointer;background:none;border-left:0;border-right:0;border-bottom:0;width:100%;text-align:left;font:inherit;color:inherit}
+.fl-rij:hover b{color:var(--petrol)}.fl-rij span{font-size:13px;color:var(--grijs);white-space:nowrap}.fl-rij small{display:block;color:var(--grijs);font-size:13px}
+.leaflet-popup-content{font-family:'Instrument Sans',system-ui,sans-serif;font-size:14px;margin:12px 14px}.leaflet-popup-content b{font-size:15px}.pop-knop{margin-top:8px}
+.leaflet-tooltip{font-family:'Instrument Sans',system-ui,sans-serif;font-weight:600}
+@media(max-width:860px){.flyer{grid-template-columns:1fr}#kaart{height:66vh;min-height:380px}.fl-lijst{max-height:none}.kaartbalk{flex-wrap:nowrap}.kaartbalk input{flex:1 1 0;min-width:0}.kaartbalk .btn{flex:none;padding:5px 10px}.kaarthint{bottom:30px;white-space:normal;text-align:center;max-width:80%}}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--petrol-d);color:#fff;padding:12px 18px;z-index:60;display:none}
 @media(max-width:640px){.rij{grid-template-columns:1fr}.acties{justify-content:flex-start}.raster{grid-template-columns:1fr}
  .stack thead{display:none}.stack tr{display:grid;padding:8px 0;border-bottom:1px solid var(--lijn)}.stack td{border:0;padding:3px 12px 3px 8.5em;position:relative}.stack td::before{content:attr(data-l);position:absolute;left:12px;width:7.5em;color:var(--grijs);font-size:13px}.stack td:empty{display:none}}
@@ -169,6 +183,7 @@ async function laadAlles(){
   S.fouten = {};
   await Promise.all([
     api("dossiers").then(j=>S.dossiers=j.rijen||[]).catch(e=>S.fouten.dossiers=e.message),
+    laadFlyer().catch(e=>S.fouten.flyer=e.message),
     api("aanvragen").then(j=>S.aanvragen=j.aanvragen||[]).catch(e=>S.fouten.aanvragen=e.message),
     api("facturen").then(j=>{S.facturen=j.facturen||[];S.factMeta={boekhouding:j.boekhouding,adres:j.adres};}).catch(e=>S.fouten.facturen=e.message),
     sb.from("dossiers").select("id,straat,huisnummer,toevoeging,postcode,updated_at").then(({data,error})=>{ if(error) S.fouten.opnames=error.message; else S.opnames=data||[]; })
@@ -186,7 +201,7 @@ function adresUitAanvraag(v){ if(v.straat||v.postcode){ const tv=String(v.toevoe
 const nieuweAanvragen = () => S.aanvragen.filter(a=>!a.afgehandeld && !inSheet(a));
 
 /* ============ Opmaak ============ */
-const VIEWS=[["start","Start"],["aanvragen","Aanvragen"],["dossiers","Dossiers"],["agenda","Agenda"],["facturen","Facturen"],["tools","Rapporttools"]];
+const VIEWS=[["start","Start"],["aanvragen","Aanvragen"],["dossiers","Dossiers"],["agenda","Agenda"],["facturen","Facturen"],["flyeren","Flyeren"],["tools","Rapporttools"]];
 const view = () => { const h=location.hash.replace(/^#\/?/,""); return VIEWS.some(v=>v[0]===h)?h:"start"; };
 function kop(){
   return `<header class="top"><div class="bar"><a href="#start" class="logo">SGG</a><div class="merk"><b>SGG-Advies</b></div><div class="spacer"></div>
@@ -241,7 +256,7 @@ function vStart(){
     ${tegel("#aanvragen",RB.rood,"Aanvragen",na,"nieuw via de website")}
     ${tegel("#dossiers",RB.oranje,"Dossiers",lopend.length,"lopend")}
     ${tegel("#agenda",RB.geel,"Agenda",S.dossiers.filter(d=>d.dOpname>=t&&d.dOpname<=plusDagen(7)).length,"opnames komende 7 dagen",true)}
-    ${tegel("#tools",RB.groen,"Rapporttools","→","opname, controle, bestanden")}
+    ${tegel("#flyeren",RB.groen,"Flyeren",F.straten.length,"straten geflyerd")}
     ${tegel("/opname/",RB.blauw,"Opname-app",S.opnames.length,"adressen vastgelegd")}
     ${tegel("#facturen",RB.paars,"Facturen",teFactureren().length,"klaar om te factureren")}
   </nav>
@@ -314,6 +329,148 @@ function factuurPaneel(d){
     }catch(x){ m.querySelector("#fm").innerHTML=`<div class="melding fout">${esc(x.message)}</div>`; btn.disabled=false; btn.textContent=w==="direct"?"Ja, verstuur nu":"Maak factuur"; }
   };
   m.querySelector('[name=wijze][value=concept]').onchange=()=>{ bevestigd=false; m.querySelector("#fm").innerHTML=""; m.querySelector("#fOk").textContent="Maak factuur"; };
+}
+/* ============ Flyerkaart ============ */
+const F={ straten:[], wegen:new Map(), geladen:[], kaart:null, wegLaag:null, roodLaag:null, timer:null, bezig:false, grens:null };
+const PROV=[[52.84,6.16],[53.56,7.24]];
+async function laadFlyer(){ const {data,error}=await sb.from("flyer_straten").select("*").order("datum",{ascending:false}).order("id",{ascending:false}); if(error) throw new Error("Flyerkaart: "+error.message); F.straten=data||[]; }
+function laadLeaflet(){ if(window.L) return Promise.resolve(); return new Promise((res,rej)=>{ const c=document.createElement("link"); c.rel="stylesheet"; c.href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"; document.head.appendChild(c);
+  const sc=document.createElement("script"); sc.src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"; sc.onload=res; sc.onerror=()=>rej(new Error("De kaart kon niet worden geladen.")); document.head.appendChild(sc); }); }
+const afstand=(a,b)=>{const R=6371e3,r=Math.PI/180,dl=(b[0]-a[0])*r,dn=(b[1]-a[1])*r,x=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x));};
+const midden=c=>c[Math.floor(c.length/2)];
+const normNaam=n=>String(n||"").toLowerCase().trim();
+function geflyerdVoor(w){ return F.straten.find(r=>normNaam(r.naam)===normNaam(w.naam)&&(r.plaats&&w.plaats?normNaam(r.plaats)===normNaam(w.plaats):afstand([r.lat,r.lon],midden(w.c[0]))<2500)); }
+const NWB="https://api.pdok.nl/rws/nationaal-wegenbestand-wegen/ogc/v1/collections/wegvakken/items";
+const wegVan=f=>{const g=f.geometry||{};const lijnen=g.type==="MultiLineString"?g.coordinates:g.type==="LineString"?[g.coordinates]:[];return {id:f.properties.wvk_id||f.id,naam:f.properties.stt_naam,plaats:f.properties.wpsnaam||"",gemeente:f.properties.gme_naam||"",c:lijnen.map(l=>l.map(p=>[p[1],p[0]]))};};
+function vFlyeren(){
+  const week=plusDagen(-6), dezeWeek=F.straten.filter(r=>r.datum>=week).length;
+  const perPlaats={}; F.straten.forEach(r=>{perPlaats[r.plaats||"Onbekend"]=(perPlaats[r.plaats||"Onbekend"]||0)+1;});
+  return `<div class="balk"><h1>Flyeren</h1></div>${fout("flyer")}
+  <div class="flyer"><div><div class="kaartvak"><div id="kaart" role="application" aria-label="Kaart van de provincie Groningen"></div>
+    <div class="kaartbalk"><input type="search" id="kaartzoek" placeholder="Zoek plaats, straat of postcode" aria-label="Zoek op de kaart"><button class="btn klein" id="mijnlocatie" type="button">Mijn locatie</button></div>
+    <div class="kaarthint" id="kaarthint">Zoom in om straten aan te klikken</div><div class="melding fout" id="kaartmelding" hidden style="position:absolute;z-index:600;top:60px;left:10px;right:10px"></div></div>
+    <p class="legenda" style="margin-top:8px;color:#cfe6ea"><span><i style="background:#e5574f"></i>geflyerd</span><span><i style="background:#1f5968;opacity:.5;outline:1px solid #fff"></i>nog niet (klik om te markeren)</span><span><b style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#8c6bc8;border:2px solid #fff;vertical-align:middle;margin-right:6px"></b>opname gepland</span>
+    <label style="display:inline-flex;align-items:center;gap:6px;margin:0;text-transform:none;letter-spacing:0;color:#cfe6ea;font-size:13px;font-weight:600;cursor:pointer"><input type="checkbox" id="alleDossiers" ${S.alleDossiers?"checked":""} style="width:16px;height:16px;accent-color:#a6d6de"> ook andere dossiers tonen</label></p></div>
+  <aside class="fl-lijst"><h2>Geflyerd</h2><div class="fl-cijfer">${F.straten.length} <span style="font-size:15px;color:var(--grijs);font-weight:400">straten</span></div>
+    <p class="sub" style="margin:2px 0 10px">${dezeWeek} deze week${Object.keys(perPlaats).length?" · "+Object.entries(perPlaats).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([p,n])=>`${esc(p)} ${n}`).join(" · "):""}</p>
+    ${F.straten.length?F.straten.map(r=>`<button class="fl-rij" data-fl="${r.id}"><div><b>${esc(r.naam)}</b><small>${esc(r.plaats||"")}</small></div><span>${esc(kortDatum(r.datum))}</span></button>`).join(""):'<p class="sub">Nog niets gemarkeerd. Zoom in op de kaart en klik op een straat.</p>'}
+  </aside></div>`;
+}
+async function initKaart(){
+  await laadLeaflet();
+  const el=$("#kaart"); if(!el) return;
+  if(F.kaart){ try{ S.kaartView=[F.kaart.getCenter(),F.kaart.getZoom()]; F.kaart.remove(); }catch(e){} }
+  const m=L.map(el,{minZoom:9,maxZoom:19,maxBounds:[[52.6,5.7],[53.8,7.7]],maxBoundsViscosity:.8});
+  F.kaart=m;
+  L.tileLayer("https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0/grijs/EPSG:3857/{z}/{x}/{y}.png",{maxZoom:19,attribution:'Kaart © <a href="https://www.kadaster.nl">Kadaster</a> / PDOK · Wegen © Rijkswaterstaat NWB'}).addTo(m);
+  if(S.kaartView) m.setView(S.kaartView[0],S.kaartView[1]); else m.fitBounds(PROV);
+  F.wegLaag=L.layerGroup().addTo(m); F.roodLaag=L.layerGroup().addTo(m); m.createPane("dossiers").style.zIndex=650; F.dosLaag=L.layerGroup().addTo(m);
+  tekenDossiers(); const ad=$("#alleDossiers"); if(ad) ad.onchange=()=>{ S.alleDossiers=ad.checked; tekenDossiers(); };
+  tekenGrens(); tekenRood(); tekenWegen();
+  m.on("moveend",()=>{ S.kaartView=[m.getCenter(),m.getZoom()]; planLaden(); });
+  planLaden();
+  const z=$("#kaartzoek"); z.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); zoekOpKaart(z.value); } });
+  $("#mijnlocatie").onclick=()=>{ if(!navigator.geolocation) return toast("Locatie is niet beschikbaar op dit apparaat"); toast("Locatie bepalen…");
+    navigator.geolocation.getCurrentPosition(p=>{ const ll=[p.coords.latitude,p.coords.longitude]; m.setView(ll,17); if(F.ik) F.ik.remove(); F.ik=L.circleMarker(ll,{radius:8,color:"#fff",weight:3,fillColor:"#4fa8d8",fillOpacity:1}).addTo(m); },()=>toast("Locatie niet toegestaan of niet gevonden"),{enableHighAccuracy:true,timeout:10000}); };
+}
+const GEO=(()=>{ try{ return JSON.parse(localStorage.getItem("sgg-geo")||"{}"); }catch(e){ return {}; } })();
+async function geocode(d){
+  const pc=normPc(d.postcode), nr=huisnr(d.adres), tv=toevVan(d.adres).toUpperCase(); if(!pc||!nr) return null;
+  const k=`${pc}|${nr}|${tv}`; if(GEO[k]) return GEO[k];
+  try{ const r=await fetch(`https://api.pdok.nl/bzk/locatieserver/search/v3_1/free?fq=type:adres&rows=20&q=${encodeURIComponent(`postcode:${pc} and huisnummer:${nr}`)}`); const j=await r.json(); const docs=j.response?.docs||[];
+    const doc=docs.find(x=>((x.huisletter||"")+(x.huisnummertoevoeging||"")).toUpperCase()===tv)||docs[0]; const p=String(doc?.centroide_ll||"").match(/POINT\(([\d.]+) ([\d.]+)\)/);
+    if(!p) return null; GEO[k]=[+p[2],+p[1]]; try{ localStorage.setItem("sgg-geo",JSON.stringify(GEO)); }catch(e){} return GEO[k];
+  }catch(e){ return null; }
+}
+async function tekenDossiers(){
+  if(!F.dosLaag) return; F.dosLaag.clearLayers(); const t=vandaag();
+  const gepland=d=>d.dOpname&&d.dOpname>=t;
+  const lijst=S.dossiers.filter(d=>gepland(d)||(S.alleDossiers&&LOPEND(d.status)));
+  for(const d of lijst){ const ll=await geocode(d); if(!ll||!F.dosLaag) continue; const g=gepland(d);
+    const mk=L.circleMarker(ll,{pane:"dossiers",radius:g?10:7,color:"#fff",weight:g?3:2,fillColor:g?"#8c6bc8":(KLEUR[d.status]||"#5a6b70"),fillOpacity:1});
+    const wanneer=g?`${nlDatum(d.dOpname)}${d.tOpname?" · "+d.tOpname:""}`:"";
+    mk.bindTooltip(`${d.adres}${wanneer?" — "+wanneer:""}`,{direction:"top",offset:[0,-8]});
+    mk.bindPopup(()=>{ const el=document.createElement("div");
+      el.innerHTML=`<b></b><br><span class="pl"></span><br><span class="wn"></span><span class="st"></span><div class="pop-knop" style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn klein" type="button">Open dossier</button><a class="btn klein licht" target="_blank" rel="noopener">Route</a></div>`;
+      el.querySelector("b").textContent=d.adres; el.querySelector(".pl").textContent=[d.postcode,d.plaats].filter(Boolean).join(" ")+(d.naam?" · "+d.naam:"");
+      el.querySelector(".wn").textContent=wanneer?"Opname: "+wanneer:""; el.querySelector(".st").textContent=wanneer?"":"Status: "+d.status;
+      el.querySelector("button").dataset.open=d.rij; el.querySelector("a").href=route(d); return el; });
+    F.dosLaag.addLayer(mk); }
+}
+async function tekenGrens(){
+  try{ if(!F.grens){ const r=await fetch("https://api.pdok.nl/kadaster/bestuurlijkegebieden/ogc/v1/collections/provinciegebied/items?f=json&limit=20"); const j=await r.json();
+      F.grens=(j.features||[]).find(f=>(f.properties||{}).naam==="Groningen")||null; }
+    if(F.grens&&F.kaart) L.geoJSON(F.grens,{style:{color:"#1f5968",weight:2.5,opacity:.8,dashArray:"7 6",fill:false},interactive:false}).addTo(F.kaart);
+  }catch(e){}
+}
+function planLaden(){
+  const m=F.kaart; if(!m) return; const hint=$("#kaarthint");
+  if(m.getZoom()<15){ if(hint){hint.hidden=false;hint.textContent="Zoom in om straten aan te klikken";} tekenWegen(); return; }
+  if(hint) hint.hidden=true;
+  clearTimeout(F.timer); F.timer=setTimeout(laadWegen,450);
+}
+async function laadWegen(){
+  const m=F.kaart; if(!m||m.getZoom()<15) return;
+  const b=m.getBounds(); if(F.geladen.some(g=>g.contains(b))) return tekenWegen();
+  if(F.bezig) return; F.bezig=true; const hint=$("#kaarthint"); if(hint){hint.hidden=false;hint.textContent="Straten laden…";}
+  const p=b.pad(.3); let url=`${NWB}?f=json&limit=1000&bbox=${[p.getWest(),p.getSouth(),p.getEast(),p.getNorth()].map(x=>x.toFixed(5)).join(",")}`;
+  try{ for(let pagina=0;url&&pagina<6;pagina++){ const r=await fetch(url); if(!r.ok) throw new Error("status "+r.status); const j=await r.json();
+      (j.features||[]).forEach(f=>{ const pr=f.properties||{}; if(!pr.stt_naam||pr.wegbehsrt==="R") return; const w=wegVan(f); if(w.c.length&&!F.wegen.has(w.id)) F.wegen.set(w.id,w); });
+      url=((j.links||[]).find(l=>l.rel==="next")||{}).href||""; }
+    F.geladen.push(p); if(hint) hint.hidden=true; tekenWegen();
+  }catch(e){ if(hint){hint.hidden=false;hint.textContent="Straten laden lukte niet — schuif de kaart om opnieuw te proberen";} }
+  F.bezig=false;
+}
+function tekenWegen(){
+  const m=F.kaart; if(!m||!F.wegLaag) return; F.wegLaag.clearLayers(); if(m.getZoom()<15) return;
+  const b=m.getBounds().pad(.2);
+  for(const w of F.wegen.values()){
+    if(!w.c.some(l=>l.some(c=>b.contains(c)))) continue; if(geflyerdVoor(w)) continue;
+    const zicht=L.polyline(w.c,{color:"#1f5968",weight:3,opacity:.45,interactive:false}), raak=L.polyline(w.c,{weight:18,opacity:0,color:"#000"});
+    raak.bindTooltip(w.naam+(w.plaats?", "+w.plaats:""),{sticky:true,direction:"top",offset:[0,-6]});
+    raak.on("mouseover",()=>zicht.setStyle({weight:6,opacity:.95,color:"#e5574f"})).on("mouseout",()=>zicht.setStyle({weight:3,opacity:.45,color:"#1f5968"}));
+    raak.on("click",e=>{ L.DomEvent.stop(e); markeer(w,e.latlng); });
+    F.wegLaag.addLayer(zicht); F.wegLaag.addLayer(raak);
+  }
+}
+function tekenRood(){
+  if(!F.roodLaag) return; F.roodLaag.clearLayers();
+  for(const r of F.straten){ const lijnen=Array.isArray(r.geom)?r.geom:[]; if(!lijnen.length) continue;
+    const zicht=L.polyline(lijnen,{color:"#e5574f",weight:5,opacity:.95,interactive:false}), raak=L.polyline(lijnen,{weight:18,opacity:0});
+    raak.bindPopup(()=>{ const d=document.createElement("div"); d.innerHTML=`<b></b><br><span class="pl"></span><br>Geflyerd op <span class="dt"></span><span class="dr"></span><div class="pop-knop"><button class="btn klein licht" type="button">Ongedaan maken</button></div>`;
+      d.querySelector("b").textContent=r.naam; d.querySelector(".pl").textContent=r.plaats||""; d.querySelector(".dt").textContent=nlDatum(r.datum); d.querySelector(".dr").textContent=r.door?` door ${String(r.door).split("@")[0]}`:"";
+      d.querySelector("button").onclick=()=>ontmarkeer(r); return d; });
+    F.roodLaag.addLayer(zicht); F.roodLaag.addLayer(raak); }
+}
+async function markeer(w,ll){
+  const zelfde=x=>normNaam(x.naam)===normNaam(w.naam)&&normNaam(x.plaats)===normNaam(w.plaats);
+  let lijnen=[...F.wegen.values()].filter(zelfde).flatMap(x=>x.c);
+  const rond=ls=>ls.map(l=>l.map(c=>[+c[0].toFixed(5),+c[1].toFixed(5)]));
+  const rec={naam:w.naam,plaats:w.plaats,lat:+ll.lat.toFixed(5),lon:+ll.lng.toFixed(5),datum:vandaag(),door:S.user?.email||"",geom:rond(lijnen)};
+  const tmp={...rec,id:"tmp"+Date.now()}; F.straten.unshift(tmp); tekenRood(); tekenWegen(); verversLijst();
+  try{ // hele straat ophalen, ook het stuk buiten beeld
+    const r=await fetch(`${NWB}?f=json&limit=1000&stt_naam=${encodeURIComponent(w.naam)}${w.gemeente?"&gme_naam="+encodeURIComponent(w.gemeente):""}`); const j=await r.json();
+    const heel=(j.features||[]).map(wegVan).filter(zelfde); if(heel.length){ heel.forEach(x=>{ if(!F.wegen.has(x.id)) F.wegen.set(x.id,x); }); rec.geom=rond(heel.flatMap(x=>x.c)); }
+  }catch(e){}
+  const {data,error}=await sb.from("flyer_straten").insert(rec).select().single();
+  F.straten=F.straten.filter(x=>x!==tmp);
+  if(error){ toast("Opslaan lukte niet: "+error.message); }
+  else { F.straten.unshift(data); toast(`${data.naam}, ${data.plaats} gemarkeerd als geflyerd`); }
+  tekenRood(); tekenWegen(); verversLijst();
+}
+async function ontmarkeer(r){
+  F.kaart?.closePopup();
+  const {error}=await sb.from("flyer_straten").delete().eq("id",r.id);
+  if(error) return toast("Ongedaan maken lukte niet: "+error.message);
+  F.straten=F.straten.filter(x=>x.id!==r.id); tekenRood(); tekenWegen(); verversLijst(); toast(`${r.naam} weer op nog niet gezet`);
+}
+function verversLijst(){ const a=document.querySelector(".fl-lijst"); if(!a) return; const t=document.createElement("div"); t.innerHTML=vFlyeren(); const n=t.querySelector(".fl-lijst"); if(n) a.innerHTML=n.innerHTML; }
+async function zoekOpKaart(q){
+  q=String(q||"").trim(); if(!q) return;
+  try{ const r=await fetch(`https://api.pdok.nl/bzk/locatieserver/search/v3_1/free?rows=1&fq=type:(woonplaats OR weg OR postcode OR adres)&q=${encodeURIComponent(q+" provincie Groningen")}`); const j=await r.json(); const d=j.response?.docs?.[0];
+    const p=String(d?.centroide_ll||"").match(/POINT\(([\d.]+) ([\d.]+)\)/); if(!p) return toast("Niets gevonden voor "+q);
+    F.kaart.setView([+p[2],+p[1]],d.type==="woonplaats"?15:17); toast(d.weergavenaam||q);
+  }catch(e){ toast("Zoeken lukte niet"); }
 }
 function vAanvragen(){
   const l = S.aanvragen.map(a=>({...a, klaar:a.afgehandeld||inSheet(a)})).filter(a=>S.toonAf||!a.klaar);
@@ -420,8 +577,9 @@ function render(){
   if(!S.user) return renderLogin();
   if(S.cfgFout){ app.innerHTML=kop()+`<main><h1>Koppeling nog niet ingesteld</h1><div class="melding fout">${esc(S.cfgFout)}</div></main>`; koppel(); return; }
   const v=view();
-  app.innerHTML=kop()+`<main>${v==="dossiers"?vDossiers():v==="agenda"?vAgenda():v==="tools"?vTools():v==="facturen"?vFacturen():v==="aanvragen"?vAanvragen():vStart()}</main>`;
+  app.innerHTML=kop()+`<main>${v==="dossiers"?vDossiers():v==="agenda"?vAgenda():v==="tools"?vTools():v==="flyeren"?vFlyeren():v==="facturen"?vFacturen():v==="aanvragen"?vAanvragen():vStart()}</main>`;
   koppel();
+  if(view()==="flyeren"&&S.user&&!S.cfgFout) initKaart().catch(e=>{const k=$("#kaartmelding"); if(k){k.textContent=e.message;k.hidden=false;}});
 }
 function koppel(){
   $("#uitlog").onclick=async()=>{ await sb.auth.signOut(); S.user=null; location.hash=""; render(); };
@@ -511,6 +669,8 @@ document.addEventListener("click",async e=>{
   if(o && !e.target.closest(".modal")){ const r=+(o.dataset.open||o.dataset.r); const d=S.dossiers.find(x=>x.rij===r); if(d) paneel(d); return; }
   const af=e.target.closest("[data-af]");
   if(af){ af.disabled=true; try{ await api("afhandelen",{id:af.dataset.af,terug:af.dataset.terug==="1"}); const a=S.aanvragen.find(x=>x.id===af.dataset.af); if(a) a.afgehandeld=af.dataset.terug!=="1"; render(); }catch(x){ af.disabled=false; toast(x.message); } return; }
+  const fl=e.target.closest("[data-fl]");
+  if(fl&&F.kaart){ const r=F.straten.find(x=>String(x.id)===fl.dataset.fl); if(r&&r.geom?.length){ F.kaart.fitBounds(L.latLngBounds(r.geom.flat()),{maxZoom:17,padding:[30,30]}); document.querySelector("#kaart").scrollIntoView({behavior:"smooth",block:"center"}); } return; }
   const ag=e.target.closest("[data-ag]");
   if(ag){ agState(); const a=vanIso(S.agDatum);
     if(ag.dataset.ag==="vandaag") S.agDatum=vandaag(); else { const r=ag.dataset.ag==="vorige"?-1:1; if(S.agView==="week") a.setDate(a.getDate()+7*r); else a.setMonth(a.getMonth()+r,1); S.agDatum=isoVan(a); }
