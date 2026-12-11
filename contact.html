@@ -187,6 +187,7 @@ Open WhatsApp</a>
     e.preventDefault();
     var tv = $('toevoeging').value.trim();
     $('adres').value = $('straat').value.trim() + ' ' + $('huisnummer').value.trim() + (tv ? (/^[a-z]$/i.test(tv) ? tv : '-' + tv) : '') + ', ' + $('postcode').value.trim().toUpperCase() + ' ' + $('plaats').value.trim();
+    form.querySelector('input[name=_subject]').value = 'Nieuwe aanvraag via sggadvies.nl – ' + $('straat').value.trim() + ' ' + $('huisnummer').value.trim() + (tv ? ' ' + tv : '') + ', ' + $('plaats').value.trim();
     knop.disabled = true;
     knop.textContent = 'Bezig met versturen…';
     status.textContent = '';
