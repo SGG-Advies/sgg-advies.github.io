@@ -180,6 +180,9 @@ const huisnr = a => (String(a||"").match(/(\d+)\s*[-]?\s*[a-z0-9]*\s*$/i)||[])[1
 function opnameVan(d){ return S.opnames.find(o => normPc(o.postcode)===normPc(d.postcode) && String(o.huisnummer)===huisnr(d.adres)); }
 function inSheet(a){ const v=a.velden||{}, ad=String(v.adres||"").toLowerCase(), pc=normPc((ad.match(/\d{4}\s?[a-z]{2}/i)||[])[0]);
   return S.dossiers.some(d => (v.mail && d.mail && String(v.mail).toLowerCase()===String(d.mail).toLowerCase()) || (pc && pc===normPc(d.postcode) && huisnr(ad.split(/\d{4}\s?[a-z]{2}/i)[0])===huisnr(d.adres))); }
+const trilUrl=(pc,nr,tv)=>{const p=normPc(pc),n=String(nr||"").match(/\d+/);return p&&n?`https://www.trillingstool.nl/?postcode=${encodeURIComponent(p)}&huisnummer=${n[0]}&toevoeging=${encodeURIComponent(String(tv||"").trim())}`:"";};
+const toevVan=a=>{const m=String(a||"").match(/\d+\s*[-]?\s*([a-z0-9]*)\s*$/i);return m?m[1]:"";};
+function adresUitAanvraag(v){ if(v.straat||v.postcode){ const tv=String(v.toevoeging||"").trim(); return {adres:[v.straat,(v.huisnummer||"")+(tv?(/^[a-z]$/i.test(tv)?tv:"-"+tv):"")].filter(Boolean).join(" "),postcode:v.postcode||"",plaats:v.plaats||""}; } return splitAdres(v.adres); }
 const nieuweAanvragen = () => S.aanvragen.filter(a=>!a.afgehandeld && !inSheet(a));
 
 /* ============ Opmaak ============ */
@@ -318,9 +321,10 @@ function vAanvragen(){
   <p class="sub">Berichten van het contactformulier op sggadvies.nl. Gewone mail aan contact@ staat hier niet tussen.</p>${fout("aanvragen")}
   <div class="lijst">${l.length? l.map(a=>{ const v=a.velden||{}; const d=a.datum?new Date(a.datum):null;
     return `<div class="rij"><div><div class="t">${esc(v.naam||a.onderwerp)} ${a.klaar?'<span class="chip" style="--c:#5a6b70">afgehandeld</span>':""}</div>
-      <p class="s">${[v.adres,v.tel,v.mail].filter(Boolean).map(esc).join(" · ")}</p>${v.bericht?`<p>${esc(v.bericht)}</p>`:""}
+      <p class="s">${[v.adres,v.tel,v.mail].filter(Boolean).map(esc).join(" · ")}</p>
+      ${v.eerder?`<p class="s"><b style="color:var(--ink)">Eerder gemeld bij IMG:</b> ${esc(v.eerder)}${v.procedure?` · ${esc(v.procedure)}`:""}</p>`:""}${v.bericht?`<p>${esc(v.bericht)}</p>`:""}
       <p class="s">${d&&!isNaN(d)?esc(d.toLocaleString("nl-NL",{dateStyle:"medium",timeStyle:"short"})):""}</p></div>
-      <div class="acties">${https(a.url)?`<a class="btn klein licht" href="${esc(a.url)}" target="_blank" rel="noopener">Mail</a>`:""}
+      <div class="acties">${(()=>{const ad=adresUitAanvraag(v),u=trilUrl(ad.postcode,v.huisnummer||huisnr(ad.adres),v.toevoeging||toevVan(ad.adres));return u?`<a class="btn klein licht" href="${esc(u)}" target="_blank" rel="noopener">Trillingstool</a>`:"";})()}${https(a.url)?`<a class="btn klein licht" href="${esc(a.url)}" target="_blank" rel="noopener">Mail</a>`:""}
       <button class="btn klein licht" data-af="${esc(a.id)}" data-terug="${a.afgehandeld?1:0}">${a.afgehandeld?"Terugzetten":"Afhandelen"}</button>
       ${a.klaar?"":`<button class="btn klein geel" data-mk="${esc(a.id)}">Maak dossier</button>`}</div></div>`; }).join("")
     : `<div class="leeg">Geen nieuwe aanvragen via het formulier.</div>`}</div>`;
@@ -463,7 +467,7 @@ function paneel(d){
   ${nieuw?"":`<div class="knoppen"><a class="btn klein licht" href="${o?"/opname/#/dossier/"+encodeURIComponent(o.id):"/opname/"}">${o?"Open opname":"Opname-app"}</a><span id="mapPlek"><span class="badge">Drive-map zoeken…</span></span>${https(S.cfg.herstelcontrole_url)?`<a class="btn klein licht" href="${esc(S.cfg.herstelcontrole_url)}" target="_blank" rel="noopener">Herstelcontrole</a>`:""}</div>`}
   <form id="pf"><div class="raster">
    ${f("adres","Adres (straat + huisnummer)","text",'class="w"')}${f("postcode","Postcode")}${f("plaats","Plaats")}${f("naam","Naam")}${f("tel","Telefoon","text")}${f("mail","E-mail","email",'class="w"')}
-   <div><label for="p_status">Status</label><select id="p_status" name="status">${STATUS.map(([s])=>`<option ${d.status===s?"selected":""}>${esc(s)}</option>`).join("")}</select></div>${f("tril","Trillingssterkte (mm/s)")}
+   <div><label for="p_status">Status</label><select id="p_status" name="status">${STATUS.map(([s])=>`<option ${d.status===s?"selected":""}>${esc(s)}</option>`).join("")}</select></div><div><label for="p_tril">Trillingssterkte (mm/s)</label><div style="display:flex;gap:6px"><input id="p_tril" name="tril" type="text" value="${esc(d.tril??"")}" style="flex:1"><a class="btn klein licht" id="trilKnop" href="${esc(trilUrl(d.postcode,huisnr(d.adres),toevVan(d.adres))||"https://www.trillingstool.nl/")}" target="_blank" rel="noopener" style="min-height:44px" title="Opent trillingstool.nl voor dit adres">Opzoeken ↗</a></div></div>
    ${f("dOpname","Datum opname","date")}${f("tOpname","Tijd opname","time")}
    <div><label>Ingediend</label>${jn("ingediend",d.ingediend)}</div>${f("dIngediend","Datum ingediend","date")}
    ${f("anr","A-nummer")}${f("snr","S-nummer")}<div><label>Rapport terug</label>${jn("rapport",d.rapport)}</div>${f("dBesluit","Datum besluit IMG","date")}${f("bedrag","Toegekend bedrag (€)")}
@@ -478,6 +482,8 @@ function paneel(d){
   document.addEventListener("keydown",esc_);
   m.addEventListener("click",e=>{ if(e.target===m||e.target.closest("[data-sluit]")) sluit(); });
   m.querySelector("#p_adres").focus();
+  const zetTril=()=>{const u=trilUrl(m.querySelector("#p_postcode").value,huisnr(m.querySelector("#p_adres").value),toevVan(m.querySelector("#p_adres").value));m.querySelector("#trilKnop").href=u||"https://www.trillingstool.nl/";};
+  m.querySelector("#p_postcode").addEventListener("input",zetTril); m.querySelector("#p_adres").addEventListener("input",zetTril);
   if(!nieuw){
     const plek=m.querySelector("#mapPlek");
     const toonMap=u=>{ plek.innerHTML=https(u)?`<a class="btn klein licht" href="${esc(u)}" target="_blank" rel="noopener">Drive-map</a>`:`<button class="btn klein licht" type="button" id="maakMap">Maak Drive-map</button>`;
@@ -519,7 +525,8 @@ document.addEventListener("click",async e=>{
   if(be){ be.disabled=true; try{ await api("betaald",{regel:+be.dataset.bet,terug:be.dataset.terug==="1"}); toast(be.dataset.terug==="1"?"Teruggezet naar openstaand":"Gemarkeerd als betaald"); await laadAlles(); }catch(x){ be.disabled=false; toast(x.message); } return; }
   const mk=e.target.closest("[data-mk]");
   if(mk){ const a=S.aanvragen.find(x=>x.id===mk.dataset.mk), v=a?.velden||{};
-    paneel({ ...splitAdres(v.adres), naam:v.naam||"", tel:v.tel||"", mail:v.mail||"", notities:v.bericht?"Aanvraag: "+v.bericht:"", status:"Nieuw", court:0.15, aanvraag:a?.id, bron:"Uit aanvraag van "+(v.naam||"website") }); }
+    const not=[v.eerder?`Eerder gemeld bij IMG: ${v.eerder}${v.procedure?" ("+v.procedure+")":""}`:"",v.bericht?"Aanvraag: "+v.bericht:""].filter(Boolean).join("\n");
+    paneel({ ...adresUitAanvraag(v), naam:v.naam||"", tel:v.tel||"", mail:v.mail||"", notities:not, status:"Nieuw", court:0.15, aanvraag:a?.id, bron:"Uit aanvraag van "+(v.naam||"website") }); }
 });
 document.addEventListener("keydown",e=>{ if(e.key==="Enter" && e.target.matches("tr[data-r]")) e.target.click(); });
 window.addEventListener("hashchange",()=>{ if(S.user) render(); });
