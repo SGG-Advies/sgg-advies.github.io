@@ -24,6 +24,20 @@ label{font-size:14px;font-weight:700;letter-spacing:1.5px;text-transform:upperca
 input,textarea{width:100%;font:inherit;font-size:17px;padding:12px 14px;border:1.5px solid #9aa3a8;background:#fff;color:#1e2326;border-radius:0}
 input:focus,textarea:focus{outline:3px solid #a6d6de;border-color:#1f5968}
 .field{display:flex;flex-direction:column;gap:6px}
+fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}
+legend{font-size:19px;font-weight:700;color:#173f4a;margin:0 0 4px;padding:0}
+.rij2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.rij3{display:grid;grid-template-columns:1.3fr 1fr .8fr;gap:14px}
+.vraag{font-size:17px;font-weight:600;color:#1e2326;margin:0}
+.keuzes{display:flex;flex-wrap:wrap;gap:10px}
+.keuzes label{display:flex;align-items:center;gap:10px;min-height:48px;padding:10px 16px;border:1.5px solid #9aa3a8;background:#fff;font-size:17px;font-weight:600;letter-spacing:0;text-transform:none;color:#1e2326;cursor:pointer}
+.keuzes label:has(input:checked){border-color:#1f5968;background:#e6f0f2}
+.keuzes input{width:20px;height:20px;accent-color:#1f5968;margin:0;flex:none}
+.keuzes label small{display:block;font-weight:400;font-size:14px;color:#4a5358}
+.adresmelding{font-size:15px;margin:-4px 0 0;color:#4a5358;min-height:1.2em}
+.verplicht{color:#b3261e}
+#formkaart{grid-column:1/-1}
+@media(max-width:620px){.rij2{grid-template-columns:1fr}.rij3{grid-template-columns:1fr 1fr}.rij3 .field:first-child{grid-column:1/-1}.keuzes label{flex:1 1 100%}}
 .puls-golf{transform-box:fill-box;transform-origin:center;animation:puls-golf 2.4s ease-out infinite}
 .puls-golf.twee{animation-delay:1.2s}
 .puls-kern{transform-box:fill-box;transform-origin:center;animation:puls-kern 2.4s ease-in-out infinite}
@@ -78,17 +92,43 @@ input:focus,textarea:focus{outline:3px solid #a6d6de;border-color:#1f5968}
 Open WhatsApp</a>
 </section>
 
-<section class="card">
-<h2 style="margin:0;font-size:26px;color:#173f4a">Stuur een bericht</h2>
+<section class="card" id="formkaart">
+<h2 style="margin:0;font-size:26px;color:#173f4a">Stuur een aanvraag</h2>
+<p style="margin:0;font-size:17px;line-height:1.55;color:#4a5358">Vul het formulier in, dan nemen wij zo snel mogelijk contact met u op. Velden met <span class="verplicht">*</span> zijn verplicht.</p>
 <form id="berichtform" action="https://formspree.io/f/meagbypz" method="POST" style="display:flex;flex-direction:column;gap:16px">
 <input type="hidden" name="_subject" value="Nieuwe aanvraag via sggadvies.nl">
 <input type="text" name="_gotcha" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
-<div class="field"><label for="naam">Naam</label><input id="naam" name="naam" autocomplete="name" required></div>
-<div class="field"><label for="telefoon">Telefoonnummer</label><input id="telefoon" name="telefoon" type="tel" autocomplete="tel" required></div>
-<div class="field"><label for="email">E-mailadres (optioneel)</label><input id="email" name="email" type="email" autocomplete="email"></div>
-<div class="field"><label for="adres">Adres van de woning of het pand</label><input id="adres" name="adres" autocomplete="street-address"></div>
+<input type="hidden" name="adres" id="adres">
+<fieldset><legend>Uw gegevens</legend>
+<div class="field"><label for="naam">Naam <span class="verplicht">*</span></label><input id="naam" name="naam" autocomplete="name" required></div>
+<div class="rij2"><div class="field"><label for="telefoon">Telefoonnummer <span class="verplicht">*</span></label><input id="telefoon" name="telefoon" type="tel" autocomplete="tel" required></div>
+<div class="field"><label for="email">E-mailadres</label><input id="email" name="email" type="email" autocomplete="email"></div></div>
+</fieldset>
+<fieldset><legend>Adres van de woning of het pand</legend>
+<div class="rij3"><div class="field"><label for="postcode">Postcode <span class="verplicht">*</span></label><input id="postcode" name="postcode" autocomplete="postal-code" required placeholder="1234 AB" maxlength="7" style="text-transform:uppercase"></div>
+<div class="field"><label for="huisnummer">Huisnummer <span class="verplicht">*</span></label><input id="huisnummer" name="huisnummer" inputmode="numeric" required></div>
+<div class="field"><label for="toevoeging">Toevoeging</label><input id="toevoeging" name="toevoeging" placeholder="a, 2"></div></div>
+<p class="adresmelding" id="adresmelding" aria-live="polite"></p>
+<div class="rij2"><div class="field"><label for="straat">Straat <span class="verplicht">*</span></label><input id="straat" name="straat" autocomplete="address-line1" required></div>
+<div class="field"><label for="plaats">Plaats <span class="verplicht">*</span></label><input id="plaats" name="plaats" autocomplete="address-level2" required></div></div>
+</fieldset>
+<fieldset><legend>Eerdere melding</legend>
+<p class="vraag" id="v1">Heeft u deze schade al eerder gemeld bij het IMG?</p>
+<div class="keuzes" role="radiogroup" aria-labelledby="v1">
+<label><input type="radio" name="eerder_gemeld" value="Ja" required> Ja</label>
+<label><input type="radio" name="eerder_gemeld" value="Nee"> Nee</label>
+<label><input type="radio" name="eerder_gemeld" value="Weet ik niet"> Weet ik niet</label></div>
+<div id="procedureblok" hidden style="display:flex;flex-direction:column;gap:10px">
+<p class="vraag" id="v2">Was dat een vaste vergoeding of een maatwerkprocedure?</p>
+<div class="keuzes" role="radiogroup" aria-labelledby="v2">
+<label><input type="radio" name="procedure" value="Vaste vergoeding"><span>Vaste vergoeding<small>Vast bedrag, zonder opname door een deskundige</small></span></label>
+<label><input type="radio" name="procedure" value="Maatwerk"><span>Maatwerkprocedure<small>Met schadeopname en adviesrapport</small></span></label>
+<label><input type="radio" name="procedure" value="Weet ik niet"> Weet ik niet</label></div></div>
+</fieldset>
+<fieldset><legend>Uw bericht</legend>
 <div class="field"><label for="bericht">Bericht</label><textarea id="bericht" name="bericht" rows="5" placeholder="Beschrijf kort uw schade of uw vraag"></textarea></div>
-<button id="verstuurknop" class="btn" type="submit" style="background:#f4c24e;color:#173f4a;align-self:flex-start">Verstuur bericht</button>
+</fieldset>
+<button id="verstuurknop" class="btn" type="submit" style="background:#f4c24e;color:#173f4a;align-self:flex-start">Verstuur aanvraag</button>
 <p id="formstatus" role="status" aria-live="polite" style="margin:0;font-size:16px;font-weight:600"></p>
 <p style="margin:0;font-size:14px;color:#6a7378">Uw gegevens worden alleen gebruikt om contact met u op te nemen over uw aanvraag.</p>
 </form>
@@ -111,8 +151,42 @@ Open WhatsApp</a>
   var form = document.getElementById('berichtform');
   var knop = document.getElementById('verstuurknop');
   var status = document.getElementById('formstatus');
+  var $ = function (id) { return document.getElementById(id); };
+  var blok = $('procedureblok');
+  function toonProcedure() {
+    var ja = form.querySelector('input[name=eerder_gemeld]:checked');
+    var aan = ja && ja.value === 'Ja';
+    blok.hidden = !aan; blok.style.display = aan ? 'flex' : 'none';
+    if (!aan) form.querySelectorAll('input[name=procedure]').forEach(function (r) { r.checked = false; });
+  }
+  form.querySelectorAll('input[name=eerder_gemeld]').forEach(function (r) { r.addEventListener('change', toonProcedure); });
+  toonProcedure();
+  var zoekTimer = null, melding = $('adresmelding');
+  function pdok(q) {
+    return fetch('https://api.pdok.nl/bzk/locatieserver/search/v3_1/free?fq=type:adres&rows=50&q=' + encodeURIComponent(q))
+      .then(function (r) { return r.json(); }).then(function (j) { return (j.response && j.response.docs) || []; });
+  }
+  function zoekAdres() {
+    var pc = $('postcode').value.replace(/\s/g, '').toUpperCase(), hn = parseInt($('huisnummer').value, 10);
+    if (!/^\d{4}[A-Z]{2}$/.test(pc)) { melding.textContent = ''; return; }
+    $('postcode').value = pc.slice(0, 4) + ' ' + pc.slice(4);
+    melding.style.color = '#4a5358'; melding.textContent = 'Adres opzoeken…';
+    pdok('postcode:' + pc + (hn ? ' and huisnummer:' + hn : '')).then(function (docs) {
+      if (!docs.length) { melding.style.color = '#b3261e'; melding.textContent = hn ? 'Dit huisnummer hoort niet bij deze postcode. Controleer het, of vul straat en plaats zelf in.' : 'Deze postcode is niet gevonden. Controleer hem, of vul straat en plaats zelf in.'; return; }
+      var t = $('toevoeging').value.replace(/[\s-]/g, '').toUpperCase();
+      var d = (hn && docs.find(function (x) { return ((x.huisletter || '') + (x.huisnummertoevoeging || '')).toUpperCase() === t; })) || docs[0];
+      $('straat').value = d.straatnaam || ''; $('plaats').value = d.woonplaatsnaam || '';
+      melding.style.color = '#1f5968';
+      melding.textContent = hn ? '✓ ' + d.straatnaam + ' ' + hn + ($('toevoeging').value ? ' ' + $('toevoeging').value : '') + ', ' + d.woonplaatsnaam
+                               : '✓ ' + d.straatnaam + ', ' + d.woonplaatsnaam + ' — vul nog uw huisnummer in.';
+      if (!hn) $('huisnummer').focus();
+    }).catch(function () { melding.textContent = 'Adres opzoeken lukt nu niet; vul straat en plaats zelf in.'; });
+  }
+  ['postcode', 'huisnummer', 'toevoeging'].forEach(function (id) { $(id).addEventListener('input', function () { clearTimeout(zoekTimer); zoekTimer = setTimeout(zoekAdres, 400); }); });
   form.addEventListener('submit', function (e) {
     e.preventDefault();
+    var tv = $('toevoeging').value.trim();
+    $('adres').value = $('straat').value.trim() + ' ' + $('huisnummer').value.trim() + (tv ? (/^[a-z]$/i.test(tv) ? tv : '-' + tv) : '') + ', ' + $('postcode').value.trim().toUpperCase() + ' ' + $('plaats').value.trim();
     knop.disabled = true;
     knop.textContent = 'Bezig met versturen…';
     status.textContent = '';
@@ -126,7 +200,7 @@ Open WhatsApp</a>
         status.style.color = '#b3261e';
         status.textContent = 'Het versturen is niet gelukt. Probeer het nog eens, of stuur een WhatsApp-bericht of mail naar contact@sggadvies.nl.';
         knop.disabled = false;
-        knop.textContent = 'Verstuur bericht';
+        knop.textContent = 'Verstuur aanvraag';
       });
   });
 })();
