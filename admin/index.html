@@ -186,7 +186,7 @@ const nieuweAanvragen = () => S.aanvragen.filter(a=>!a.afgehandeld && !inSheet(a
 const VIEWS=[["start","Start"],["aanvragen","Aanvragen"],["dossiers","Dossiers"],["agenda","Agenda"],["facturen","Facturen"],["tools","Rapporttools"]];
 const view = () => { const h=location.hash.replace(/^#\/?/,""); return VIEWS.some(v=>v[0]===h)?h:"start"; };
 function kop(){
-  return `<header class="top"><div class="bar"><a href="#start" class="logo">SGG</a><div class="merk"><b>SGG-Advies</b><span>Beheer</span></div><div class="spacer"></div>
+  return `<header class="top"><div class="bar"><a href="#start" class="logo">SGG</a><div class="merk"><b>SGG-Advies</b></div><div class="spacer"></div>
     <button class="kopknop" id="ververs">Verversen</button><button class="kopknop" id="uitlog">Uitloggen</button></div>
     ${view()==="start"?"":`<nav class="tabs">${VIEWS.map(([k,t])=>`<a href="#${k}" class="${view()===k?"aan":""}">${t}${k==="aanvragen"&&nieuweAanvragen().length?` (${nieuweAanvragen().length})`:""}</a>`).join("")}</nav>`}
     <div class="regenboog"><i></i><i></i><i></i><i></i><i></i><i></i></div></header>`;
@@ -431,7 +431,7 @@ function koppel(){
 
 /* ============ Inloggen (zelfde als /opname) ============ */
 function renderLogin(){
-  $("#app").innerHTML=`<div class="login"><header class="top"><div class="bar"><div class="logo">SGG</div><div class="merk"><b>SGG-Advies</b><span>Beheer</span></div></div><div class="regenboog"><i></i><i></i><i></i><i></i><i></i><i></i></div></header>
+  $("#app").innerHTML=`<div class="login"><header class="top"><div class="bar"><div class="logo">SGG</div><div class="merk"><b>SGG-Advies</b></div></div><div class="regenboog"><i></i><i></i><i></i><i></i><i></i><i></i></div></header>
   <div class="vak"><h1>Inloggen</h1><p class="sub">Log in met je SGG-e-mailadres.</p>
   <form id="lf" class="kaart"><div class="veld"><label for="le">E-mailadres</label><input id="le" type="email" autocomplete="username" required placeholder="naam@sggadvies.nl"></div>
   <div class="veld"><label for="lw">Wachtwoord</label><input id="lw" type="password" autocomplete="current-password" required></div><div id="lm"></div>
