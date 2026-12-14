@@ -137,6 +137,13 @@ tbody tr{cursor:pointer}tbody tr:hover{background:#eef5f6}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--petrol-d);color:#fff;padding:12px 18px;z-index:60;display:none}
 @media(max-width:640px){.rij{grid-template-columns:1fr}.acties{justify-content:flex-start}.raster{grid-template-columns:1fr}
  .stack thead{display:none}.stack tr{display:grid;padding:8px 0;border-bottom:1px solid var(--lijn)}.stack td{border:0;padding:3px 12px 3px 8.5em;position:relative}.stack td::before{content:attr(data-l);position:absolute;left:12px;width:7.5em;color:var(--grijs);font-size:13px}.stack td:empty{display:none}}
+.mfacode{font-size:26px !important;letter-spacing:8px;text-align:center;font-variant-numeric:tabular-nums}
+.stap{display:flex;gap:12px;align-items:flex-start;margin:0 0 16px;font-size:15px;line-height:1.4}
+.stap .nr{flex-shrink:0;width:26px;height:26px;border-radius:50%;background:var(--petrol);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px}
+.mfaqr{display:block;width:176px;height:176px;margin:10px 0;padding:8px;background:#fff;border:1px solid var(--lijn)}
+.klein-grijs{font-size:13px;color:var(--grijs);margin:4px 0}
+#mfaUit{background:transparent;color:#fff;border-color:#fff}
+.geheim{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;letter-spacing:.5px;background:#eef3f4;padding:8px 10px;word-break:break-all;user-select:all}
 </style>
 </head>
 <body>
@@ -575,6 +582,7 @@ function vTools(){
 function render(){
   const app=$("#app");
   if(!S.user) return renderLogin();
+  if(!S.mfaOk) return tweedeStap(()=>{ S.mfaOk=true; start(); });
   if(S.cfgFout){ app.innerHTML=kop()+`<main><h1>Koppeling nog niet ingesteld</h1><div class="melding fout">${esc(S.cfgFout)}</div></main>`; koppel(); return; }
   const v=view();
   app.innerHTML=kop()+`<main>${v==="dossiers"?vDossiers():v==="agenda"?vAgenda():v==="tools"?vTools():v==="flyeren"?vFlyeren():v==="facturen"?vFacturen():v==="aanvragen"?vAanvragen():vStart()}</main>`;
@@ -582,7 +590,7 @@ function render(){
   if(view()==="flyeren"&&S.user&&!S.cfgFout) initKaart().catch(e=>{const k=$("#kaartmelding"); if(k){k.textContent=e.message;k.hidden=false;}});
 }
 function koppel(){
-  $("#uitlog").onclick=async()=>{ await sb.auth.signOut(); S.user=null; location.hash=""; render(); };
+  $("#uitlog").onclick=async()=>{ await sb.auth.signOut(); S.user=null; S.mfaOk=false; location.hash=""; render(); };
   const vv=$("#ververs"); if(vv) vv.onclick=async()=>{ vv.disabled=true; vv.textContent="Laden…"; await laadAlles(); toast("Bijgewerkt"); };
   const z=$("#zoek"); if(z){ z.oninput=e=>{ S.zoek=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#zoek"); n.focus(); n.setSelectionRange(pos,pos); }; }
   const fs=$("#fStatus"); if(fs) fs.onchange=e=>{ S.fStatus=e.target.value; render(); };
@@ -591,9 +599,76 @@ function koppel(){
   const hs=$("#hcSave"); if(hs) hs.onclick=async()=>{ const u=$("#hcUrl").value.trim(); const {error}=await sb.from("instellingen").update({waarde:u}).eq("sleutel","herstelcontrole_url"); if(error) return toast("Bewaren lukte niet: "+error.message); S.cfg.herstelcontrole_url=u; render(); toast("Adres bewaard"); };
 }
 
+const LOGINKOP = `<header class="top"><div class="bar"><div class="logo">SGG</div><div class="merk"><b>SGG-Advies</b></div></div><div class="regenboog"><i></i><i></i><i></i><i></i><i></i><i></i></div></header>`;
+/* ============ Tweestapsverificatie (authenticator-app) ============ */
+let mfaBezig = false;
+async function mfaStand(){
+  const a = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (a.error) throw a.error;
+  if (a.data.currentLevel === "aal2") return { ok:true };
+  const f = await sb.auth.mfa.listFactors();
+  if (f.error) throw f.error;
+  const v = (f.data.totp || []).find(x => x.status === "verified");
+  if (v) return { ok:false, factorId:v.id };
+  return { ok:false, oud:(f.data.all || []).filter(x => x.factor_type === "totp" && x.status !== "verified") };
+}
+function mfaScherm(inhoud){
+  $("#app").innerHTML = `<div class="login">${LOGINKOP}<div class="vak">${inhoud}
+    <p style="text-align:center;margin-top:16px"><button type="button" class="btn klein licht" id="mfaUit">Uitloggen</button></p></div></div>`;
+  $("#mfaUit").onclick = () => sb.auth.signOut();
+}
+function mfaFout(e){
+  const m = String(e && e.message || e || "").toLowerCase();
+  return m.includes("invalid") || m.includes("expired") ? "Deze code klopt niet of is net verlopen. Vul de nieuwste code uit de app in."
+    : m.includes("fetch") ? "Geen verbinding met Supabase."
+    : "Dat lukte niet: " + esc(e && e.message || e);
+}
+function koppelCode(factorId, klaar){
+  const inp = $("#mc"); inp.focus();
+  inp.oninput = () => { const c = inp.value.replace(/\D/g, ""); if (c.length === 6) $("#mf").requestSubmit(); };
+  $("#mf").onsubmit = async e => {
+    e.preventDefault();
+    const code = inp.value.replace(/\D/g, "");
+    if (code.length !== 6) { $("#mm").innerHTML = `<div class="melding fout">De code bestaat uit 6 cijfers.</div>`; return; }
+    $("#mm").innerHTML = `<div class="melding">Code controleren…</div>`;
+    const { error } = await sb.auth.mfa.challengeAndVerify({ factorId, code });
+    if (error) { $("#mm").innerHTML = `<div class="melding fout">${mfaFout(error)}</div>`; inp.value = ""; inp.focus(); return; }
+    klaar();
+  };
+}
+const CODEVELD = `<div class="veld"><label for="mc">Code uit de app</label><input id="mc" type="text" class="mfacode" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required placeholder="000000"></div><div id="mm"></div>`;
+async function tweedeStap(klaar){
+  if (mfaBezig) return; mfaBezig = true;
+  try {
+    let st;
+    try { st = await mfaStand(); }
+    catch (e) { mfaScherm(`<h1>Tweestapsverificatie</h1><div class="melding fout">${mfaFout(e)}</div>`); return; }
+    if (st.ok) return klaar();
+    if (st.factorId) {
+      mfaScherm(`<h1>Code invoeren</h1><p class="sub">Open je authenticator-app en vul de 6-cijferige code van <b>SGG-Advies</b> in.</p>
+        <form id="mf" class="kaart">${CODEVELD}<button class="btn" style="width:100%">Bevestigen</button></form>`);
+      return koppelCode(st.factorId, klaar);
+    }
+    for (const o of st.oud) await sb.auth.mfa.unenroll({ factorId:o.id });
+    const { data, error } = await sb.auth.mfa.enroll({ factorType:"totp", friendlyName:"Authenticator " + new Date().toISOString().slice(0,16), issuer:"SGG-Advies" });
+    if (error) { mfaScherm(`<h1>Tweestapsverificatie instellen</h1><div class="melding fout">${mfaFout(error)}</div>`); return; }
+    const geheim = data.totp.secret.replace(/(.{4})/g, "$1 ").trim();
+    mfaScherm(`<h1>Tweestapsverificatie instellen</h1><p class="sub">Eenmalig: koppel je telefoon. Daarna vraagt de login steeds om een code uit de app.</p>
+      <form id="mf" class="kaart">
+        <div class="stap"><span class="nr">1</span><div>Installeer een authenticator-app, bijvoorbeeld <b>Google Authenticator</b> of <b>Microsoft Authenticator</b>.</div></div>
+        <div class="stap"><span class="nr">2</span><div>Scan deze QR-code met de app.
+          <img class="mfaqr" src="${esc(data.totp.qr_code)}" alt="QR-code voor de authenticator-app">
+          <div class="klein-grijs">Werk je op deze telefoon zelf? <a href="${esc(data.totp.uri)}">Open in authenticator-app</a> of typ deze sleutel over:</div>
+          <div class="geheim">${esc(geheim)}</div></div></div>
+        <div class="stap"><span class="nr">3</span><div style="flex:1">Vul de code in die de app nu toont.${CODEVELD}</div></div>
+        <button class="btn" style="width:100%">Koppelen en inloggen</button></form>`);
+    koppelCode(data.id, klaar);
+  } finally { mfaBezig = false; }
+}
+
 /* ============ Inloggen (zelfde als /opname) ============ */
 function renderLogin(){
-  $("#app").innerHTML=`<div class="login"><header class="top"><div class="bar"><div class="logo">SGG</div><div class="merk"><b>SGG-Advies</b></div></div><div class="regenboog"><i></i><i></i><i></i><i></i><i></i><i></i></div></header>
+  $("#app").innerHTML=`<div class="login">${LOGINKOP}
   <div class="vak"><h1>Inloggen</h1><p class="sub">Log in met je SGG-e-mailadres.</p>
   <form id="lf" class="kaart"><div class="veld"><label for="le">E-mailadres</label><input id="le" type="email" autocomplete="username" required placeholder="naam@sggadvies.nl"></div>
   <div class="veld"><label for="lw">Wachtwoord</label><input id="lw" type="password" autocomplete="current-password" required></div><div id="lm"></div>
@@ -607,7 +682,7 @@ function renderLogin(){
     if(error){ const m=(error.message||"").toLowerCase();
       const u=m.includes("invalid login")?"E-mailadres of wachtwoord klopt niet.":m.includes("not confirmed")?"Dit account is nog niet bevestigd in Supabase.":m.includes("fetch")?"Geen verbinding met Supabase.":"Inloggen mislukt.";
       $("#lm").innerHTML=`<div class="melding fout">${u}<br><small>${esc(error.message)}</small></div>`; return; }
-    S.user=data.user; await start();
+    S.user=data.user; S.mfaOk=false; render();
   };
 }
 
@@ -700,8 +775,8 @@ async function start(){
 (async()=>{
   const { data } = await sb.auth.getSession();
   S.user = data.session?.user || null;
-  if(S.user) start(); else render();
-  sb.auth.onAuthStateChange((ev,sess)=>{ if(ev==="SIGNED_OUT"){ S.user=null; render(); } });
+  render();
+  sb.auth.onAuthStateChange((ev,sess)=>{ if(ev==="SIGNED_OUT"){ S.user=null; S.mfaOk=false; setTimeout(render,0); } });
 })();
 }
 </script>

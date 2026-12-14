@@ -100,6 +100,12 @@ input:focus,select:focus,textarea:focus{outline:3px solid var(--licht);border-co
 .leeg{text-align:center;color:var(--grijs);padding:30px 10px}
 .totaal{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 4px}
 .verborgen{display:none!important}
+.mfacode{font-size:26px !important;letter-spacing:8px;text-align:center;font-variant-numeric:tabular-nums}
+.stap{display:flex;gap:12px;align-items:flex-start;margin:0 0 16px;font-size:15px;line-height:1.4}
+.stap .nr{flex-shrink:0;width:26px;height:26px;border-radius:50%;background:var(--petrol);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px}
+.mfaqr{display:block;width:176px;height:176px;margin:10px 0;padding:8px;background:#fff;border:1px solid var(--lijn)}
+.klein-grijs{font-size:13px;color:var(--grijs);margin:4px 0}
+.geheim{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;letter-spacing:.5px;background:#eef3f4;padding:8px 10px;word-break:break-all;user-select:all}
 </style>
 </head>
 <body>
@@ -134,7 +140,7 @@ function adresRegel(d){ const t = (d.toevoeging||"").trim(); const nr = (d.huisn
 const geconfigureerd = !SUPABASE_URL.startsWith("VUL") && !SUPABASE_ANON_KEY.startsWith("VUL");
 const sb = geconfigureerd ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
-const state = { user:null, dossiers:[], huidig:null, tab:"binnen", zoek:"" };
+const state = { user:null, mfaOk:false, dossiers:[], huidig:null, tab:"binnen", zoek:"" };
 
 /* ============ Opslaan (automatisch) ============ */
 let saveTimer = null, saving = false, dirty = false;
@@ -158,8 +164,8 @@ function ga(pad){ location.hash = "#/" + pad; }
 
 function kop(){
   return `<header class="top"><div class="bar">
-    <a href="#/" class="logo" aria-label="Naar alle dossiers" style="text-decoration:none">SGG</a>
-    <div class="merk"><b>SGG-Advies</b><span>Opnames</span></div>
+    <a href="/admin/" class="logo naarHome" aria-label="Terug naar het beheersysteem" title="Terug naar het beheersysteem" style="text-decoration:none">SGG</a>
+    <a href="/admin/" class="merk naarHome" style="text-decoration:none;color:inherit"><b>SGG-Advies</b><span>Opnames</span></a>
     <div class="spacer"></div>
     <span id="status" class="status"></span>
     <button class="btn klein licht" id="uitlog" style="border-color:#fff;background:transparent;color:#fff">Uitloggen</button>
@@ -173,6 +179,7 @@ async function render(){
     return;
   }
   if (!state.user) return renderLogin();
+  if (!state.mfaOk) return tweedeStap(() => { state.mfaOk = true; render(); });
   const r = route();
   if (r[0] === "dossier" && r[1]) {
     if (!state.huidig || state.huidig.id !== r[1]) {
@@ -198,14 +205,87 @@ async function render(){
   return renderLijst();
 }
 function koppelKop(){
-  const u = $("#uitlog"); if (u) u.onclick = async () => { if (dirty) await opslaan(); await sb.auth.signOut(); state.user = null; state.huidig = null; location.hash = ""; render(); };
+  document.querySelectorAll(".naarHome").forEach(a => a.onclick = async e => {
+    e.preventDefault();
+    for (let i = 0; saving && i < 50; i++) await new Promise(r => setTimeout(r, 100));
+    if (dirty) { clearTimeout(saveTimer); await opslaan(); if (dirty) { if (!confirm("Nog niet alles is opgeslagen. Toch teruggaan naar het beheersysteem?")) return; dirty = false; } }
+    location.href = "/admin/";
+  });
+  const u = $("#uitlog"); if (u) u.onclick = async () => { if (dirty) await opslaan(); await sb.auth.signOut(); state.user = null; state.mfaOk = false; state.huidig = null; location.hash = ""; render(); };
   if (!dirty) zetStatus(state.huidig ? "✓ Opgeslagen" : "");
+}
+
+const LOGINKOP = `<header class="top"><div class="bar"><div class="logo">SGG</div><div class="merk"><b>SGG-Advies</b><span>Opnames</span></div></div><div class="regenboog"><i></i><i></i><i></i><i></i><i></i><i></i></div></header>`;
+/* ============ Tweestapsverificatie (authenticator-app) ============ */
+let mfaBezig = false;
+async function mfaStand(){
+  const a = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (a.error) throw a.error;
+  if (a.data.currentLevel === "aal2") return { ok:true };
+  const f = await sb.auth.mfa.listFactors();
+  if (f.error) throw f.error;
+  const v = (f.data.totp || []).find(x => x.status === "verified");
+  if (v) return { ok:false, factorId:v.id };
+  return { ok:false, oud:(f.data.all || []).filter(x => x.factor_type === "totp" && x.status !== "verified") };
+}
+function mfaScherm(inhoud){
+  $("#app").innerHTML = `<div class="login">${LOGINKOP}<div class="vak">${inhoud}
+    <p style="text-align:center;margin-top:16px"><button type="button" class="btn klein licht" id="mfaUit">Uitloggen</button></p></div></div>`;
+  $("#mfaUit").onclick = () => sb.auth.signOut();
+}
+function mfaFout(e){
+  const m = String(e && e.message || e || "").toLowerCase();
+  return m.includes("invalid") || m.includes("expired") ? "Deze code klopt niet of is net verlopen. Vul de nieuwste code uit de app in."
+    : m.includes("fetch") ? "Geen verbinding met Supabase."
+    : "Dat lukte niet: " + esc(e && e.message || e);
+}
+function koppelCode(factorId, klaar){
+  const inp = $("#mc"); inp.focus();
+  inp.oninput = () => { const c = inp.value.replace(/\D/g, ""); if (c.length === 6) $("#mf").requestSubmit(); };
+  $("#mf").onsubmit = async e => {
+    e.preventDefault();
+    const code = inp.value.replace(/\D/g, "");
+    if (code.length !== 6) { $("#mm").innerHTML = `<div class="melding fout">De code bestaat uit 6 cijfers.</div>`; return; }
+    $("#mm").innerHTML = `<div class="melding">Code controleren…</div>`;
+    const { error } = await sb.auth.mfa.challengeAndVerify({ factorId, code });
+    if (error) { $("#mm").innerHTML = `<div class="melding fout">${mfaFout(error)}</div>`; inp.value = ""; inp.focus(); return; }
+    klaar();
+  };
+}
+const CODEVELD = `<div class="veld"><label for="mc">Code uit de app</label><input id="mc" type="text" class="mfacode" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required placeholder="000000"></div><div id="mm"></div>`;
+async function tweedeStap(klaar){
+  if (mfaBezig) return; mfaBezig = true;
+  try {
+    let st;
+    try { st = await mfaStand(); }
+    catch (e) { mfaScherm(`<h1>Tweestapsverificatie</h1><div class="melding fout">${mfaFout(e)}</div>`); return; }
+    if (st.ok) return klaar();
+    if (st.factorId) {
+      mfaScherm(`<h1>Code invoeren</h1><p class="sub">Open je authenticator-app en vul de 6-cijferige code van <b>SGG-Advies</b> in.</p>
+        <form id="mf" class="kaart">${CODEVELD}<button class="btn" style="width:100%">Bevestigen</button></form>`);
+      return koppelCode(st.factorId, klaar);
+    }
+    for (const o of st.oud) await sb.auth.mfa.unenroll({ factorId:o.id });
+    const { data, error } = await sb.auth.mfa.enroll({ factorType:"totp", friendlyName:"Authenticator " + new Date().toISOString().slice(0,16), issuer:"SGG-Advies" });
+    if (error) { mfaScherm(`<h1>Tweestapsverificatie instellen</h1><div class="melding fout">${mfaFout(error)}</div>`); return; }
+    const geheim = data.totp.secret.replace(/(.{4})/g, "$1 ").trim();
+    mfaScherm(`<h1>Tweestapsverificatie instellen</h1><p class="sub">Eenmalig: koppel je telefoon. Daarna vraagt de login steeds om een code uit de app.</p>
+      <form id="mf" class="kaart">
+        <div class="stap"><span class="nr">1</span><div>Installeer een authenticator-app, bijvoorbeeld <b>Google Authenticator</b> of <b>Microsoft Authenticator</b>.</div></div>
+        <div class="stap"><span class="nr">2</span><div>Scan deze QR-code met de app.
+          <img class="mfaqr" src="${esc(data.totp.qr_code)}" alt="QR-code voor de authenticator-app">
+          <div class="klein-grijs">Werk je op deze telefoon zelf? <a href="${esc(data.totp.uri)}">Open in authenticator-app</a> of typ deze sleutel over:</div>
+          <div class="geheim">${esc(geheim)}</div></div></div>
+        <div class="stap"><span class="nr">3</span><div style="flex:1">Vul de code in die de app nu toont.${CODEVELD}</div></div>
+        <button class="btn" style="width:100%">Koppelen en inloggen</button></form>`);
+    koppelCode(data.id, klaar);
+  } finally { mfaBezig = false; }
 }
 
 /* ============ Inloggen ============ */
 function renderLogin(){
   $("#app").innerHTML = `<div class="login">
-    <header class="top"><div class="bar"><div class="logo">SGG</div><div class="merk"><b>SGG-Advies</b><span>Opnames</span></div></div><div class="regenboog"><i></i><i></i><i></i><i></i><i></i><i></i></div></header>
+    ${LOGINKOP}
     <div class="vak"><h1>Inloggen</h1><p class="sub">Log in met je SGG-e-mailadres.</p>
     <form id="lf" class="kaart">
       <div class="veld"><label for="le">E-mailadres</label><input id="le" type="email" autocomplete="username" required placeholder="naam@sggadvies.nl"></div>
@@ -227,7 +307,7 @@ function renderLogin(){
         : m.includes("fetch") ? "Geen verbinding met Supabase."
         : "Inloggen mislukt.";
       $("#lm").innerHTML = `<div class="melding fout">${uitleg}<br><small>Melding van Supabase: ${esc(error.message)}</small></div>`; return; }
-    state.user = data.user; render();
+    state.user = data.user; state.mfaOk = false; render();
   };
 }
 
@@ -575,7 +655,7 @@ function bindDelen(box, lijst, soort, herteken, naSchade){
   if (geconfigureerd) {
     const { data } = await sb.auth.getSession();
     state.user = data.session?.user || null;
-    sb.auth.onAuthStateChange((_e, s) => { const was = !!state.user; state.user = s?.user || null; if (was !== !!state.user) render(); });
+    sb.auth.onAuthStateChange((_e, s) => { const was = !!state.user; state.user = s?.user || null; if (!state.user) state.mfaOk = false; if (was !== !!state.user) setTimeout(render, 0); });
   }
   render();
 })();
