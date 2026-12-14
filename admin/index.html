@@ -227,6 +227,14 @@ button.soort{border-style:dashed}
 .checklist label{text-transform:none;letter-spacing:0;color:var(--ink);font-size:16px;font-weight:600;margin:0}
 @media(max-width:700px){.dtabs button{padding:10px 10px}}
 .statusregel .chip{box-shadow:0 0 0 2px rgba(255,255,255,.6)}
+.gevaar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:22px;padding:14px 16px;border:1px dashed rgba(255,255,255,.35);color:#cfe6ea}
+.gevaar b{display:block;color:#fff}.gevaar span{font-size:14px}.gevaar .btn{background:#fff;color:var(--rood);border-color:#fff}.gevaar .btn:hover{background:#fde8e5}
+.upload{margin:12px 0 6px}.dropzone{margin-top:10px;border:2px dashed #b9c8cc;padding:18px;text-align:center;color:var(--grijs);font-size:14px;background:#f7f9f9}.dropzone.over{border-color:var(--petrol);background:#e6f1f3}
+.upload input[type=file]{min-height:44px;padding:8px 0}
+.bestanden{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px;margin-top:10px}
+.bestand{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--lijn);text-decoration:none;color:var(--ink)}.bestand:hover{border-color:var(--petrol);background:#f4f9fa}
+.bi{flex:none;width:42px;height:42px;display:flex;align-items:center;justify-content:center;background:#e6f1f3;color:var(--petrol);font-size:10px;font-weight:800;letter-spacing:.04em}
+.bn{min-width:0}.bn b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}.bn small{color:var(--grijs);font-size:13px}
 </style>
 </head>
 <body>
@@ -1031,9 +1039,15 @@ function dTab(d,x){
       <div class="knoppen">${d.dOpname?`<button class="btn licht" data-icsopname="${d.rij}">Zet in mijn agenda</button>`:`<button class="btn" data-planopname="${d.rij}">Plan opname</button>`}<a class="btn ${o?"":"licht"}" href="${o?"/opname/#/dossier/"+encodeURIComponent(o.id):"/opname/"}">${o?"Open opname":"Start in opname-app"}</a></div>
       <div id="opnameSam">${o?'<p class="sub">Samenvatting laden…</p>':'<p class="sub">Nog niets vastgelegd in de opname-app.</p>'}</div></div>
       ${berichtenKaart(d)}`; }
-  if(S.dTab==="documenten") return `<div class="kaart"><h2 style="margin-top:0">Documenten</h2><p class="sub">Vink aan wat er in de Drive-map staat. Elke wijziging komt in de tijdlijn.</p>
+  if(S.dTab==="documenten") return `<div class="kaart"><h2 style="margin-top:0">Documenten</h2><p class="sub">Vink aan wat er in de Drive-map staat. Upload je hieronder een document, dan wordt het vakje vanzelf aangevinkt. Elke wijziging komt in de tijdlijn.</p>
       <div class="checklist">${CHECK.map(([k,t])=>`<label class="vink"><input type="checkbox" data-check="${k}" ${x.checklist?.[k]?"checked":""}> ${t}${x.checklist?.[k]?` <small>${esc(kortDatum(String(x.checklist[k]).slice(0,10)))}</small>`:""}</label>`).join("")}</div>
-      <div class="knoppen"><span id="mapPlek2"><span class="badge">Drive-map zoeken…</span></span></div></div>
+      </div>
+    <div class="kaart"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">Bestanden in Drive</h2><span id="mapPlek2"></span></div>
+      <form id="upForm" class="upload"><div class="raster"><div><label for="upSoort">Soort document</label><select id="upSoort">${UPSOORT.map(([k,t])=>`<option value="${k}">${t}</option>`).join("")}</select></div>
+        <div><label for="upFile">Bestand(en)</label><input id="upFile" type="file" multiple></div></div>
+        <div class="dropzone" id="dropzone">Sleep bestanden hierheen of kies ze hierboven</div>
+        <div id="upMelding"></div><div class="knoppen"><button class="btn" id="upKnop">Uploaden naar Drive</button></div></form>
+      <div id="bestandLijst" class="bestanden"><p class="sub">Bestanden laden…</p></div></div>
     <div class="kaart"><h2 style="margin-top:0">Bron van de klant</h2><div class="raster"><div><label for="bron">Hoe kwam deze klant binnen?</label><select id="bron"><option value="">— onbekend —</option>${BRONNEN.map(b=>`<option ${x.bron===b?"selected":""}>${b}</option>`).join("")}</select></div>
       <div><label for="bronD">Toelichting</label><input id="bronD" type="text" value="${esc(x.bron_detail||"")}" placeholder="${x.bron==="Flyer"?"Straat waar geflyerd is":"Bijv. naam buurman of makelaar"}"></div></div>
       <div class="knoppen"><button class="btn licht" id="bronOpslaan">Bron opslaan</button></div></div>`;
@@ -1049,7 +1063,8 @@ function dTab(d,x){
     ${rijG("A-nummer",esc(d.anr))}${rijG("S-nummer",esc(d.snr))}${rijG("Rapport terug",esc(d.rapport))}${rijG("Besluit IMG",d.dBesluit?esc(kortDatum(d.dBesluit))+` · bezwaar kan tot ${esc(kortDatum(bt))}`:"")}
     ${rijG("Toegekend bedrag",d.bedrag?esc(euro2(getal(d.bedrag))):"")}${rijG("Courtage",Math.round((Number(d.court)||0.15)*100)+"%")}${rijG("Factuur",[d.fGest==="ja"?"gestuurd":"",d.fBet==="ja"?"betaald":""].filter(Boolean).join(" · "))}</dl>
     ${d.notities?`<h2>Notities</h2><p style="white-space:pre-wrap;margin:0">${esc(d.notities)}</p>`:""}</div>
-    ${opvolgKaart(d)}${berichtenKaart(d)}`;
+    ${opvolgKaart(d)}${berichtenKaart(d)}
+    <div class="gevaar"><div><b>Dossier verwijderen</b><span>Het dossier gaat uit de sheet en wordt bewaard in het tabblad "Verwijderd". Drive-map, opname en facturen blijven bestaan.</span></div><button class="btn licht" data-verwijder="${d.rij}">Verwijderen…</button></div>`;
 }
 function opvolgKaart(d){ const l=S.agenda.filter(a=>a.dossier===dsl(d)&&a.datum>=isoPlus(vandaag(),-60)).sort((x,y)=>x.datum.localeCompare(y.datum));
   return `<div class="kaart"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">Opvolgacties en afspraken</h2><button class="btn klein licht" id="opvolg">+ Opvolgactie</button></div>
@@ -1073,7 +1088,7 @@ async function naDossierRender(){
     if(o&&plek) sb.from("dossiers").select("data").eq("id",o.id).single().then(({data,error})=>{ if(error){plek.innerHTML=`<p class="sub">${esc(error.message)}</p>`;return;}
       const ob=data?.data?.objecten||[]; let ru=0,wa=0,ge=0,sc=0; for(const x of ob){ for(const r of x.ruimtes||[]){ ru++; for(const w of [...(r.wanden||[]),...(r.dakvlakken||[])]){ wa++; sc+=Number(w.schades||w.aantalSchades||0)||0; } } for(const g of x.gevels||[]){ ge++; sc+=Number(g.schades||g.aantalSchades||0)||0; } }
       plek.innerHTML=`<div class="kpis" style="margin:14px 0 0">${[["objecten",ob.length],["ruimtes",ru],["wanden en dakvlakken",wa],["gevels",ge],["schades",sc]].map(([t,n])=>`<div class="kpi"><b>${n}</b><span>${t}</span></div>`).join("")}</div>`; }); }
-  if(S.dTab==="documenten"){ const plek=$("#mapPlek2"); if(plek) api("map",{naam:`${d.adres||""}, ${d.plaats||""}`}).then(j=>{ plek.innerHTML=https(j.url)?`<a class="btn" href="${esc(j.url)}" target="_blank" rel="noopener">Open Drive-map</a>`:`<button class="btn licht" id="maakMap2">Maak Drive-map</button>`; const b=$("#maakMap2"); if(b) b.onclick=async()=>{ b.disabled=true; try{ const k=await api("map",{naam:`${d.adres}, ${d.plaats}`,maken:true}); plek.innerHTML=`<a class="btn" href="${esc(k.url)}" target="_blank" rel="noopener">Open Drive-map</a>`; logRegel(d,"Drive-map aangemaakt","checklist"); }catch(x){ b.disabled=false; toast(x.message); } }; }).catch(()=>plek.innerHTML='<span class="badge">Drive-map niet bereikbaar</span>'); }
+  if(S.dTab==="documenten") laadBestanden(d);
   const bo=$("#bronOpslaan"); if(bo) bo.onclick=async()=>{ const b=$("#bron").value, t=$("#bronD").value.trim(); try{ await bewaarExtra(d,{bron:b||null,bron_detail:t||null}); logRegel(d,`Bron: ${b||"onbekend"}${t?" ("+t+")":""}`,"bron"); toast("Bron opgeslagen"); render(); }catch(x){ toast("Opslaan lukte niet: "+x.message); } };
   const lo=$("#logOpslaan"); if(lo) lo.onclick=async()=>{ const t=$("#logTekst").value.trim(); if(!t) return; lo.disabled=true; await logRegel(d,t,"notitie"); render(); };
 }
@@ -1127,6 +1142,46 @@ function omzetBlok(){
 }
 function takenActies(){ const t=vandaag(); return S.agenda.filter(a=>a.soort==="Taak"&&!a.klaar&&a.datum<=t).map(a=>{ const dd=a.dossier&&dossierVan(a.dossier); return {k:RB.oranje,t:a.titel,s:(a.datum<t?"Opvolgactie verlopen ("+kortDatum(a.datum)+")":"Opvolgactie vandaag")+(dd?" · "+dd.adres:""),item:a.id}; }); }
 
+
+/* ---------- documenten uploaden / dossier verwijderen (Apps Script versie 6) ---------- */
+const UPSOORT=[["dvo","DVO (getekend)"],["machtiging","IMG-machtiging (getekend)"],["fotos","Foto's opname"],["rapport","Rapport IMG"],["besluit","Besluit IMG"],["overig","Overig"]];
+const UPNAAM={dvo:"DVO",machtiging:"IMG-machtiging",fotos:"Foto opname",rapport:"Rapport IMG",besluit:"Besluit IMG"};
+const mapNaamVan=d=>`${d.adres||""}, ${d.plaats||""}`;
+const scriptOud=x=>/onbekende actie/i.test(String(x&&x.message||x))?"Werk eerst het Apps Script bij naar versie 6 (bestand Extra.gs), dan werkt dit.":String(x&&x.message||x);
+const kb=n=>n>1048576?(n/1048576).toFixed(1).replace(".",",")+" MB":Math.max(1,Math.round(n/1024))+" kB";
+const icoon=m=>/pdf/.test(m)?"PDF":/image/.test(m)?"FOTO":/word|document/.test(m)?"DOC":/sheet|excel/.test(m)?"XLS":"BEST";
+async function laadBestanden(d){
+  const lijst=$("#bestandLijst"), plek=$("#mapPlek2"); if(!lijst) return;
+  try{ const j=await api("bestanden",{naam:mapNaamVan(d)}); if(view()!=="dossier"||S.dTab!=="documenten") return;
+    plek.innerHTML=https(j.map)?`<a class="btn klein licht" href="${esc(j.map)}" target="_blank" rel="noopener">Open Drive-map</a>`:`<span class="badge">Nog geen Drive-map: die wordt bij de eerste upload gemaakt</span>`;
+    lijst.innerHTML=j.bestanden.length?j.bestanden.map(f=>`<a class="bestand" href="${esc(f.url)}" target="_blank" rel="noopener"><span class="bi">${icoon(f.mime)}</span><span class="bn"><b>${esc(f.naam)}</b><small>${esc(kortDatum(f.datum.slice(0,10)))} · ${esc(kb(f.grootte))}</small></span></a>`).join(""):'<p class="sub" style="margin:0">Nog geen bestanden in de map.</p>';
+  }catch(x){ lijst.innerHTML=`<div class="melding fout">${esc(scriptOud(x))}</div>`; plek.innerHTML=""; }
+  const form=$("#upForm"), inp=$("#upFile"), dz=$("#dropzone"); if(!form) return;
+  dz.ondragover=e=>{e.preventDefault();dz.classList.add("over");}; dz.ondragleave=()=>dz.classList.remove("over");
+  dz.ondrop=e=>{e.preventDefault();dz.classList.remove("over"); inp.files=e.dataTransfer.files; dz.textContent=[...inp.files].map(f=>f.name).join(", ");};
+  inp.onchange=()=>{ dz.textContent=inp.files.length?[...inp.files].map(f=>f.name).join(", "):"Sleep bestanden hierheen of kies ze hierboven"; };
+  form.onsubmit=async e=>{ e.preventDefault(); const fs=[...inp.files]; if(!fs.length) return toast("Kies eerst een bestand");
+    const soort=$("#upSoort").value, knop=$("#upKnop"), mm=$("#upMelding"); knop.disabled=true; let ok=0;
+    for(const [i,f] of fs.entries()){
+      if(f.size>30*1048576){ mm.innerHTML+=`<div class="melding fout">${esc(f.name)} is groter dan 30 MB en is overgeslagen.</div>`; continue; }
+      knop.textContent=`Uploaden ${i+1} van ${fs.length}…`;
+      try{ const data=await new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(String(r.result).split(",")[1]); r.onerror=rej; r.readAsDataURL(f); });
+        const naam=UPNAAM[soort]?`${UPNAAM[soort]} - ${f.name}`:f.name;
+        await api("upload",{naam:mapNaamVan(d),bestandsnaam:naam,mime:f.type,data}); ok++;
+        logRegel(d,`Document geüpload: ${naam}`,"checklist");
+      }catch(x){ mm.innerHTML+=`<div class="melding fout">${esc(f.name)}: ${esc(scriptOud(x))}</div>`; }
+    }
+    if(ok&&CHECK.some(([k])=>k===soort)){ const x=S.extra[dsl(d)]||{checklist:{}}; if(!x.checklist?.[soort]){ try{ await bewaarExtra(d,{checklist:{...(x.checklist||{}),[soort]:new Date().toISOString()}}); }catch(err){} } }
+    if(ok) toast(`${ok} bestand${ok>1?"en":""} geüpload`); render();
+  };
+}
+async function verwijderDossier(d){
+  const extra=d.fGest==="ja"?"\n\nLet op: voor dit dossier is al een factuur verstuurd.":"";
+  if(!confirm(`Dossier ${d.adres}, ${d.plaats} (${d.naam||"geen naam"}) verwijderen?\n\nHet verdwijnt uit de sheet en wordt bewaard in het tabblad "Verwijderd". De Drive-map, de opname en eventuele facturen blijven bestaan.${extra}`)) return;
+  try{ await api("verwijderen",{rij:d.rij,oudAdres:d.adres}); logRegel(d,"Dossier verwijderd uit de sheet","status"); toast(`${d.adres} verwijderd`); location.hash="dossiers"; await laadAlles(); }
+  catch(x){ toast(scriptOud(x)); }
+}
+document.addEventListener("click",e=>{ const v=e.target.closest("[data-verwijder]"); if(v){ const d=S.dossiers.find(x=>x.rij===+v.dataset.verwijder); if(d) verwijderDossier(d); } });
 /* ---------- klikken ---------- */
 document.addEventListener("click",async e=>{
   if(e.target.closest(".zoekmodal")) return;
