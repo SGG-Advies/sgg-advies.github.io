@@ -28,8 +28,11 @@ header.top .bar{max-width:1180px;margin:0 auto;padding:12px 16px;display:flex;al
 .merk{display:flex;flex-direction:column;line-height:1.15;white-space:nowrap}.merk b{font-size:16px}.merk span{font-size:12px;color:#d6e3e7}
 .spacer{flex:1}
 nav.tabs{max-width:1180px;margin:0 auto;padding:0 8px;display:flex;overflow-x:auto}
-nav.tabs a{flex:none;color:#d6e3e7;text-decoration:none;padding:12px 14px;font-weight:700;border-bottom:3px solid transparent}
-nav.tabs a.aan{color:#fff;border-color:var(--geel)}
+nav.tabs{gap:4px;padding-bottom:8px;scrollbar-width:none}
+nav.tabs::-webkit-scrollbar{display:none}
+nav.tabs a{flex:none;color:#d6e3e7;text-decoration:none;padding:8px 14px;font-weight:700;border-radius:999px}
+nav.tabs a:hover{color:#fff;background:rgba(255,255,255,.08)}
+nav.tabs a.aan{color:var(--petrol);background:#fff}
 main{max-width:1180px;margin:0 auto;padding:18px 16px 100px}
 h1{font-size:26px;margin:4px 0 6px;color:var(--petrol-d);line-height:1.15}
 h2{font-size:19px;margin:22px 0 10px;color:var(--petrol-d)}
@@ -257,7 +260,7 @@ function vStart(){
   const ontvangen=S.dossiers.filter(d=>d.fBet==="ja").reduce((s,d)=>s+getal(d.bedrag)*(Number(d.court)||0.15),0);
   const tegel=(href,k,titel,n,sub,donker,ext)=>`<a class="tegel${donker?" donker":""}" style="--k:${k}" href="${href}"${ext?' target="_blank" rel="noopener"':""}><span class="n">${n}</span><div><b>${titel}</b><br><span>${sub}</span></div></a>`;
   return `<section class="welkom"><div><div class="datum">${esc(nlDatum(t))}</div><h1>Welkom ${esc(voornaam())}</h1>
-    <p class="sub">${esc(groet())}. ${ac.length?`Er ${ac.length===1?"is 1 punt":"zijn "+ac.length+" punten"} die je aandacht vragen.`:"Alles is bij."}</p></div></section>
+    <p class="sub">${esc(groet())}. ${ac.length?(ac.length===1?"Er is 1 punt dat je aandacht vraagt.":`Er zijn ${ac.length} punten die je aandacht vragen.`):"Alles is bij."}</p></div></section>
   ${fout("dossiers")}
   <nav class="tegels" aria-label="Onderdelen">
     ${tegel("#aanvragen",RB.rood,"Aanvragen",na,"nieuw via de website")}
