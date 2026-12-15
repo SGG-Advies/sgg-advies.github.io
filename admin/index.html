@@ -235,6 +235,7 @@ button.soort{border-style:dashed}
 .bestand{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--lijn);text-decoration:none;color:var(--ink)}.bestand:hover{border-color:var(--petrol);background:#f4f9fa}
 .bi{flex:none;width:42px;height:42px;display:flex;align-items:center;justify-content:center;background:#e6f1f3;color:var(--petrol);font-size:10px;font-weight:800;letter-spacing:.04em}
 .bn{min-width:0}.bn b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}.bn small{color:var(--grijs);font-size:13px}
+.pczoek{background:#eef6f7;border:2px solid var(--lijn);padding:12px;border-radius:10px}.pczoek .rij{display:grid;gap:8px;grid-template-columns:1.3fr 1fr .8fr auto;align-items:end}.pczoek .rij>div{min-width:0}.pczoek .rij input{width:100%}.pczoek .res{margin-top:8px;font-size:14px;color:var(--grijs)}.pczoek .res b{color:var(--ink)}.pczoek .keuzes{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}@media(max-width:560px){.pczoek .rij{grid-template-columns:1fr 1fr}.pczoek .rij .btn{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -797,6 +798,7 @@ function paneel(d){
   m.innerHTML=`<div class="doos"><div style="display:flex;gap:8px;justify-content:space-between;align-items:start"><div><div class="sub" style="margin:0">${nieuw?(d.bron?esc(d.bron):"Nieuw dossier"):"Rij "+d.rij+" in Voortgang"}</div><h1>${nieuw?"Nieuw dossier":esc(d.adres)}</h1></div><button class="btn klein licht" data-sluit>Sluiten</button></div>
   ${nieuw?"":`<div class="knoppen"><a class="btn klein licht" href="${o?"/opname/#/dossier/"+encodeURIComponent(o.id):"/opname/"}">${o?"Open opname":"Opname-app"}</a><span id="mapPlek"><span class="badge">Drive-map zoeken…</span></span>${https(S.cfg.herstelcontrole_url)?`<a class="btn klein licht" href="${esc(S.cfg.herstelcontrole_url)}" target="_blank" rel="noopener">Herstelcontrole</a>`:""}</div>`}
   <form id="pf"><div class="raster">
+   <div class="w pczoek"><label style="margin-bottom:8px">Adres zoeken op postcode</label><div class="rij"><div><label for="z_pc">Postcode</label><input id="z_pc" type="text" inputmode="text" autocomplete="off" placeholder="9401 NN" value="${esc(d.postcode||"")}"></div><div><label for="z_nr">Huisnummer</label><input id="z_nr" type="text" inputmode="numeric" autocomplete="off" value="${esc(huisnr(d.adres))}"></div><div><label for="z_tv">Toev.</label><input id="z_tv" type="text" autocomplete="off" value="${esc(toevVan(d.adres))}"></div><button class="btn klein" type="button" id="z_knop" style="min-height:44px">Zoek</button></div><div class="res" id="z_res" aria-live="polite">Vul postcode en huisnummer in; straat en plaats worden dan ingevuld.</div></div>
    ${f("adres","Adres (straat + huisnummer)","text",'class="w"')}${f("postcode","Postcode")}${f("plaats","Plaats")}${f("naam","Naam")}${f("tel","Telefoon","text")}${f("mail","E-mail","email",'class="w"')}
    <div><label for="p_status">Status</label><select id="p_status" name="status">${STATUS.map(([s])=>`<option ${d.status===s?"selected":""}>${esc(s)}</option>`).join("")}</select></div><div><label for="p_tril">Trillingssterkte (mm/s)</label><div style="display:flex;gap:6px"><input id="p_tril" name="tril" type="text" value="${esc(d.tril??"")}" style="flex:1"><a class="btn klein licht" id="trilKnop" href="${esc(trilUrl(d.postcode,huisnr(d.adres),toevVan(d.adres))||"https://www.trillingstool.nl/")}" target="_blank" rel="noopener" style="min-height:44px" title="Opent trillingstool.nl voor dit adres">Opzoeken ↗</a></div></div>
    ${f("dOpname","Datum opname","date")}${f("tOpname","Tijd opname","time")}
@@ -815,6 +817,27 @@ function paneel(d){
   m.querySelector("#p_adres").focus();
   const zetTril=()=>{const u=trilUrl(m.querySelector("#p_postcode").value,huisnr(m.querySelector("#p_adres").value),toevVan(m.querySelector("#p_adres").value));m.querySelector("#trilKnop").href=u||"https://www.trillingstool.nl/";};
   m.querySelector("#p_postcode").addEventListener("input",zetTril); m.querySelector("#p_adres").addEventListener("input",zetTril);
+  { const q=k=>m.querySelector(k), res=q("#z_res"); let tm=null, laatste="";
+    const zetAdres=a=>{ const tvs=(a.huisletter||"")+(a.huisnummertoevoeging?"-"+a.huisnummertoevoeging:"");
+      q("#p_adres").value=`${a.straatnaam} ${a.huisnummer}${tvs}`; const pc=String(a.postcode||""); q("#p_postcode").value=pc.length===6?pc.slice(0,4)+" "+pc.slice(4):pc; q("#p_plaats").value=a.woonplaatsnaam||"";
+      zetTril(); res.innerHTML=`<b>${esc(q("#p_adres").value)}</b>, ${esc(q("#p_postcode").value)} ${esc(q("#p_plaats").value)}${a.gemeentenaam&&a.gemeentenaam!==a.woonplaatsnaam?" · gemeente "+esc(a.gemeentenaam):""} ✓`; };
+    const zoek=async(hand)=>{ const pc=normPc(q("#z_pc").value), nr=(q("#z_nr").value.match(/\d+/)||[])[0], tv=String(q("#z_tv").value||"").replace(/[\s-]/g,"").toUpperCase();
+      if(!/^\d{4}[A-Z]{2}$/.test(pc)||!nr){ if(hand) res.textContent="Vul een geldige postcode (1234 AB) en een huisnummer in."; return; }
+      const sleutel=pc+"|"+nr+"|"+tv; if(!hand&&sleutel===laatste) return; laatste=sleutel; res.textContent="Zoeken…";
+      try{ const r=await fetch(`https://api.pdok.nl/bzk/locatieserver/search/v3_1/free?fq=type:adres&rows=50&fl=straatnaam,huisnummer,huisletter,huisnummertoevoeging,postcode,woonplaatsnaam,gemeentenaam&q=${encodeURIComponent(`postcode:${pc} and huisnummer:${nr}`)}`); const j=await r.json();
+        const docs=(j.response?.docs||[]).filter(a=>String(a.huisnummer)===nr&&normPc(a.postcode)===pc);
+        if(!docs.length){ res.textContent="Geen adres gevonden voor deze postcode en dit huisnummer."; return; }
+        const tvVan=a=>((a.huisletter||"")+(a.huisnummertoevoeging||"")).toUpperCase();
+        const exact=docs.filter(a=>tvVan(a)===tv);
+        if(exact.length===1){ zetAdres(exact[0]); return; }
+        if(docs.length===1&&!tv){ zetAdres(docs[0]); return; }
+        res.innerHTML=`${tv?"Toevoeging niet gevonden. ":""}Kies het juiste adres:<div class="keuzes">${docs.sort((a,b)=>tvVan(a).localeCompare(tvVan(b),"nl",{numeric:true})).map((a,i)=>`<button type="button" class="btn klein licht" data-i="${i}">${esc(a.straatnaam+" "+a.huisnummer+(tvVan(a)?" "+tvVan(a):""))}</button>`).join("")}</div>`;
+        res.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{ const a=docs[+b.dataset.i]; q("#z_tv").value=tvVan(a); laatste=pc+"|"+nr+"|"+tvVan(a); zetAdres(a); });
+      }catch(e){ laatste=""; res.textContent="PDOK is niet bereikbaar. Vul het adres hieronder zelf in."; } };
+    ["#z_pc","#z_nr","#z_tv"].forEach(k=>{ q(k).addEventListener("input",()=>{ clearTimeout(tm); tm=setTimeout(()=>zoek(false),500); }); q(k).addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); zoek(true); } }); });
+    q("#z_knop").onclick=()=>zoek(true);
+    if(nieuw) setTimeout(()=>q("#z_pc").focus(),0);
+  }
   if(!nieuw){
     const plek=m.querySelector("#mapPlek");
     const toonMap=u=>{ plek.innerHTML=https(u)?`<a class="btn klein licht" href="${esc(u)}" target="_blank" rel="noopener">Drive-map</a>`:`<button class="btn klein licht" type="button" id="maakMap">Maak Drive-map</button>`;
