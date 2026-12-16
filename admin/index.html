@@ -47,7 +47,7 @@ main h1,main h2,main>.dag{color:#fff}main>.sub,.welkom .sub,main>p.sub{color:#cf
 .btn.klein{min-height:34px;padding:5px 11px;font-size:14px}.btn:disabled{opacity:.5;cursor:default}
 .kaart{background:#fff;border:1px solid var(--lijn);padding:16px;margin-bottom:12px}
 label{display:block;font-size:13px;font-weight:700;color:var(--petrol);text-transform:uppercase;letter-spacing:.04em;margin:0 0 5px}
-input[type=text],input[type=email],input[type=password],input[type=date],input[type=time],input[type=url],input[type=search],select,textarea{width:100%;min-height:44px;padding:9px 11px;border:1px solid #b9c2c6;background:#fff;border-radius:0;font-size:16px}
+input[type=text],input[type=email],input[type=tel],input[type=password],input[type=date],input[type=time],input[type=url],input[type=search],select,textarea{width:100%;min-height:44px;padding:9px 11px;border:1px solid #b9c2c6;background:#fff;border-radius:0;font-size:16px}
 textarea{min-height:76px;resize:vertical}
 input:focus,select:focus,textarea:focus,.btn:focus-visible,a:focus-visible{outline:3px solid var(--licht);border-color:var(--petrol)}
 .veld{margin-bottom:12px}
@@ -236,6 +236,27 @@ button.soort{border-style:dashed}
 .bi{flex:none;width:42px;height:42px;display:flex;align-items:center;justify-content:center;background:#e6f1f3;color:var(--petrol);font-size:10px;font-weight:800;letter-spacing:.04em}
 .bn{min-width:0}.bn b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}.bn small{color:var(--grijs);font-size:13px}
 .pczoek{background:#eef6f7;border:2px solid var(--lijn);padding:12px;border-radius:10px}.pczoek .rij{display:grid;gap:8px;grid-template-columns:1.3fr 1fr .8fr auto;align-items:end}.pczoek .rij>div{min-width:0}.pczoek .rij input{width:100%}.pczoek .res{margin-top:8px;font-size:14px;color:var(--grijs)}.pczoek .res b{color:var(--ink)}.pczoek .keuzes{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}@media(max-width:560px){.pczoek .rij{grid-template-columns:1fr 1fr}.pczoek .rij .btn{grid-column:1/-1}}
+
+.relfilter{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px}.relfilter button{border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);border-radius:999px;padding:6px 12px;font:inherit;font-size:14px;cursor:pointer;color:#fff}.relfilter button small{color:#cfe6ea;margin-left:2px}main .relfilter button.aan{background:#fff;color:#1f5968;border-color:#fff;font-weight:600}main .relfilter button.aan small{color:#4a5358}
+.relzoek{width:100%;max-width:420px;margin-bottom:14px}
+.rellijst{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.relkaart{display:flex;flex-direction:column;gap:4px;text-align:left;background:#fff;border:1px solid var(--lijn,#d5dad8);border-radius:12px;padding:14px;font:inherit;color:inherit;cursor:pointer}.relkaart:hover{border-color:#1f5968;box-shadow:0 2px 10px rgba(31,89,104,.1)}
+.rk-kop{display:flex;justify-content:space-between;gap:8px;align-items:start}.rk-kop b{font-size:16px}.relkaart>span{font-size:14px;color:#4a5358}.rk-meta{font-size:13px!important;color:#7a8a8f!important}
+.rk-volg{margin-top:4px;font-size:13px!important;color:#1f5968!important;font-weight:600}.rk-volg.laat{color:#c0392b!important}
+.relcontact{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.relcontact input[type=text]{flex:1 1 220px}.relcontact input[type=date]{flex:0 0 160px}
+.rclijst .rc{display:grid;grid-template-columns:110px 1fr;gap:8px;padding:8px 0;border-top:1px solid #eef1f0;font-size:14px}.rclijst .rc span{color:#7a8a8f}
+.rellink{text-decoration:none;color:inherit}
+
+/* ronde hoeken voor dossiervakken */
+.kaart,.rij,.leeg,.tl,.pkaart{border-radius:12px}
+table{border-collapse:separate;border-spacing:0;border-radius:12px;overflow:hidden}
+.pkaart{overflow:hidden}
+.bericht,.bestand{border-radius:10px}
+
+/* ronde hoeken startpagina, pipeline en agenda */
+.tegel,.blok,.kpi,.pkol,.week,.maand,.fl-lijst{border-radius:12px}
+.blok,.kpi,.pkol{overflow:hidden}
+.aftel{border-radius:10px}
 </style>
 </head>
 <body>
@@ -301,7 +322,7 @@ function adresUitAanvraag(v){ if(v.straat||v.postcode){ const tv=String(v.toevoe
 const nieuweAanvragen = () => S.aanvragen.filter(a=>!a.afgehandeld && !inSheet(a));
 
 /* ============ Opmaak ============ */
-const VIEWS=[["start","Start"],["aanvragen","Aanvragen"],["dossiers","Dossiers"],["agenda","Agenda"],["facturen","Facturen"],["flyeren","Flyeren"],["tools","Rapporttools"]];
+const VIEWS=[["start","Start"],["aanvragen","Aanvragen"],["dossiers","Dossiers"],["relaties","Relaties"],["agenda","Agenda"],["facturen","Facturen"],["flyeren","Flyeren"],["tools","Rapporttools"]];
 const view = () => { const h=location.hash.replace(/^#\/?/,""); if(/^dossier\/\d+$/.test(h)) return "dossier"; return VIEWS.some(v=>v[0]===h)?h:"start"; };
 function kop(){
   return `<header class="top"><div class="bar"><a href="#start" class="logo">SGG</a><div class="merk"><b>SGG-Advies</b></div><div class="spacer"></div>
@@ -338,7 +359,7 @@ function acties(){
     if(d.fGest==="ja"&&d.fBet!=="ja") l.push({k:RB.paars,t:d.adres,s:"Factuur verstuurd, nog niet betaald",r:d.rij});
     if(d.dOpname&&d.dOpname<t&&["Nieuw","Opname gepland"].includes(d.status)) l.push({k:RB.oranje,t:d.adres,s:"Opnamedatum is voorbij: status bijwerken",r:d.rij});
   }
-  return l.concat(takenActies());
+  return l.concat(takenActies(),relatieActies());
 }
 function termijnen(){return S.dossiers.filter(d=>d.dBesluit&&LOPEND(d.status)&&!["Toegekend","Gefactureerd"].includes(d.status)).map(d=>({...d,eind:isoPlus(d.dBesluit,42)})).filter(d=>dagenTot(d.eind)>=-7).sort((a,b)=>a.eind.localeCompare(b.eind));}
 function vStart(){
@@ -364,7 +385,7 @@ function vStart(){
   </nav>
   <div class="blokken">
     <div class="blok" style="--k:${RB.geel}"><h2>Vandaag en morgen</h2>${vandaagMorgen(t,m)}</div>
-    <div class="blok" style="--k:${RB.rood}"><h2>Actie nodig</h2>${ac.length?ac.slice(0,8).map(a=>`<div class="regel" style="--k:${a.k}"><span class="stip"></span><div class="wat"><b>${esc(a.t)}</b><span>${esc(a.s)}</span></div>${a.href?`<a class="btn klein licht" href="${a.href}">Bekijk</a>`:a.item?`<button class="btn klein licht" data-item="${a.item}">Open</button>`:`<button class="btn klein licht" data-open="${a.r}">Open</button>`}</div>`).join("")+(ac.length>8?`<p class="sub" style="margin:8px 0 0">en nog ${ac.length-8} andere</p>`:""):'<p class="sub" style="margin:0">Alles is bij. Mooi zo.</p>'}</div>
+    <div class="blok" style="--k:${RB.rood}"><h2>Actie nodig</h2>${ac.length?ac.slice(0,8).map(a=>`<div class="regel" style="--k:${a.k}"><span class="stip"></span><div class="wat"><b>${esc(a.t)}</b><span>${esc(a.s)}</span></div>${a.href?`<a class="btn klein licht" href="${a.href}">Bekijk</a>`:a.rel?`<button class="btn klein licht" data-rel="${a.rel}">Open</button>`:a.item?`<button class="btn klein licht" data-item="${a.item}">Open</button>`:`<button class="btn klein licht" data-open="${a.r}">Open</button>`}</div>`).join("")+(ac.length>8?`<p class="sub" style="margin:8px 0 0">en nog ${ac.length-8} andere</p>`:""):'<p class="sub" style="margin:0">Alles is bij. Mooi zo.</p>'}</div>
     <div class="blok" style="--k:${RB.paars}"><h2>Bezwaartermijnen</h2>${tm.length?tm.map(d=>{const n=dagenTot(d.eind);return `<div class="regel"><div class="wat"><b>${esc(d.adres)}</b><span>Besluit ${esc(kortDatum(d.dBesluit))} · termijn tot ${esc(kortDatum(d.eind))}</span></div><span class="aftel${n>14?" ok":""}">${n<0?"verlopen":n===0?"vandaag":n+" dagen"}</span><button class="btn klein licht" data-open="${d.rij}">Open</button></div>`}).join(""):'<p class="sub" style="margin:0">Geen lopende termijnen. Vul bij een dossier de <b>Datum besluit IMG</b> in, dan telt hier de bezwaartermijn van 6 weken af.</p>'}</div>
     <div class="blok" style="--k:${RB.groen}"><h2>Cijfers</h2><div class="cijfers">
       <div><b>${S.dossiers.filter(d=>d.status==="Ingediend bij IMG"||d.status==="Bezwaar").length}</b><span>wachten op het IMG</span></div>
@@ -683,7 +704,7 @@ function render(){
   if(!S.mfaOk) return tweedeStap(()=>{ S.mfaOk=true; start(); });
   if(S.cfgFout){ app.innerHTML=kop()+`<main><h1>Koppeling nog niet ingesteld</h1><div class="melding fout">${esc(S.cfgFout)}</div></main>`; koppel(); return; }
   const v=view();
-  app.innerHTML=kop()+`<main class="v-${v}">${v==="dossier"?vDossierPagina():v==="dossiers"?vDossiers():v==="agenda"?vAgendaNieuw():v==="tools"?vTools():v==="flyeren"?vFlyeren():v==="facturen"?vFacturen():v==="aanvragen"?vAanvragen():vStart()}</main>`;
+  app.innerHTML=kop()+`<main class="v-${v}">${v==="dossier"?vDossierPagina():v==="dossiers"?vDossiers():v==="agenda"?vAgendaNieuw():v==="relaties"?vRelaties():v==="tools"?vTools():v==="flyeren"?vFlyeren():v==="facturen"?vFacturen():v==="aanvragen"?vAanvragen():vStart()}</main>`;
   app.insertAdjacentHTML("beforeend",onderbalk());
   koppel(); naDossierRender();
   if(view()==="flyeren"&&S.user&&!S.cfgFout) initKaart().catch(e=>{const k=$("#kaartmelding"); if(k){k.textContent=e.message;k.hidden=false;}});
@@ -882,6 +903,7 @@ async function laadCrm(){
   if(a.error) throw new Error("Agenda: "+a.error.message+(/relation|does not exist|schema cache/i.test(a.error.message)?" — voer crm-setup.sql uit in Supabase.":""));
   S.agenda=a.data||[];
   S.extra=Object.fromEntries((x.data||[]).map(r=>[r.dossier,r]));
+  try{ await laadRelaties(); delete S.fouten.relaties; }catch(e){ S.fouten.relaties=e.message; }
 }
 async function laadLog(sl){
   const {data,error}=await sb.from("dossier_log").select("*").eq("dossier",sl).order("tijd",{ascending:false});
@@ -1060,6 +1082,7 @@ function dTab(d,x){
   if(S.dTab==="opname"){ const o=opnameVan(d);
     return `<div class="kaart"><h2 style="margin-top:0">Opname</h2>${d.dOpname?`<p>Gepland op <b>${esc(nlDatum(d.dOpname))}${d.tOpname?" om "+esc(d.tOpname):""}</b>.</p>`:`<p class="sub">Nog geen opnamedatum.</p>`}
       <div class="knoppen">${d.dOpname?`<button class="btn licht" data-icsopname="${d.rij}">Zet in mijn agenda</button>`:`<button class="btn" data-planopname="${d.rij}">Plan opname</button>`}<a class="btn ${o?"":"licht"}" href="${o?"/opname/#/dossier/"+encodeURIComponent(o.id):"/opname/"}">${o?"Open opname":"Start in opname-app"}</a></div>
+      ${o?`<div class="knoppen" style="margin-top:0"><button class="btn" data-rapport="${d.rij}" data-wijze="drive">Opnamerapport (pdf) in Drive zetten</button><button class="btn licht" data-rapport="${d.rij}" data-wijze="download">Alleen downloaden</button></div>`:""}
       <div id="opnameSam">${o?'<p class="sub">Samenvatting laden…</p>':'<p class="sub">Nog niets vastgelegd in de opname-app.</p>'}</div></div>
       ${berichtenKaart(d)}`; }
   if(S.dTab==="documenten") return `<div class="kaart"><h2 style="margin-top:0">Documenten</h2><p class="sub">Vink aan wat er in de Drive-map staat. Upload je hieronder een document, dan wordt het vakje vanzelf aangevinkt. Elke wijziging komt in de tijdlijn.</p>
@@ -1072,7 +1095,8 @@ function dTab(d,x){
         <div id="upMelding"></div><div class="knoppen"><button class="btn" id="upKnop">Uploaden naar Drive</button></div></form>
       <div id="bestandLijst" class="bestanden"><p class="sub">Bestanden laden…</p></div></div>
     <div class="kaart"><h2 style="margin-top:0">Bron van de klant</h2><div class="raster"><div><label for="bron">Hoe kwam deze klant binnen?</label><select id="bron"><option value="">— onbekend —</option>${BRONNEN.map(b=>`<option ${x.bron===b?"selected":""}>${b}</option>`).join("")}</select></div>
-      <div><label for="bronD">Toelichting</label><input id="bronD" type="text" value="${esc(x.bron_detail||"")}" placeholder="${x.bron==="Flyer"?"Straat waar geflyerd is":"Bijv. naam buurman of makelaar"}"></div></div>
+      <div><label for="bronD">Toelichting</label><input id="bronD" type="text" value="${esc(x.bron_detail||"")}" placeholder="${x.bron==="Flyer"?"Straat waar geflyerd is":"Bijv. naam buurman of makelaar"}"></div>
+      <div class="w"><label for="bronRel">Gekoppelde relatie (makelaar, VvE, verwijzer)</label><select id="bronRel"><option value="">— geen —</option>${S.relaties.slice().sort((p,q)=>String(p.organisatie||p.naam).localeCompare(String(q.organisatie||q.naam))).map(r=>`<option value="${r.id}" ${x.relatie===r.id?"selected":""}>${esc(r.organisatie?r.organisatie+" — "+r.naam:r.naam)}</option>`).join("")}</select></div></div>
       <div class="knoppen"><button class="btn licht" id="bronOpslaan">Bron opslaan</button></div></div>`;
   if(S.dTab==="factuur"){ const fs=S.facturen.filter(f=>String(f.adres).toLowerCase()===String(d.adres).toLowerCase()), klaar=teFactureren().some(z=>z.rij===d.rij);
     return `<div class="kaart"><h2 style="margin-top:0">Factuur</h2>${d.bedrag?`<p>Toegekend: <b>${esc(euro2(getal(d.bedrag)))}</b> · courtage ${Math.round((Number(d.court)||0.15)*100)}% = <b>${esc(euro2(getal(d.bedrag)*(Number(d.court)||0.15)))}</b> incl. btw</p>`:'<p class="sub">Nog geen toegekend bedrag ingevuld.</p>'}
@@ -1109,10 +1133,10 @@ async function naDossierRender(){
   if(S.dTab==="tijdlijn"&&!S.log[sl]) laadLog(sl).then(()=>{ if(view()==="dossier") render(); }).catch(e=>toast("Tijdlijn: "+e.message));
   if(S.dTab==="opname"){ const o=opnameVan(d), plek=$("#opnameSam");
     if(o&&plek) sb.from("dossiers").select("data").eq("id",o.id).single().then(({data,error})=>{ if(error){plek.innerHTML=`<p class="sub">${esc(error.message)}</p>`;return;}
-      const ob=data?.data?.objecten||[]; let ru=0,wa=0,ge=0,sc=0; for(const x of ob){ for(const r of x.ruimtes||[]){ ru++; for(const w of [...(r.wanden||[]),...(r.dakvlakken||[])]){ wa++; sc+=Number(w.schades||w.aantalSchades||0)||0; } } for(const g of x.gevels||[]){ ge++; sc+=Number(g.schades||g.aantalSchades||0)||0; } }
+      const ob=data?.data?.objecten||[]; let ru=0,wa=0,ge=0,sc=0; for(const x of ob){ for(const r of x.ruimtes||[]){ ru++; for(const w of [...(r.delen||[]),...(r.wanden||[]),...(r.dakvlakken||[])]){ wa++; sc+=Number(w.schades||w.aantalSchades||0)||0; } } for(const g of x.gevels||[]){ ge++; sc+=Number(g.schades||g.aantalSchades||0)||0; } }
       plek.innerHTML=`<div class="kpis" style="margin:14px 0 0">${[["objecten",ob.length],["ruimtes",ru],["wanden en dakvlakken",wa],["gevels",ge],["schades",sc]].map(([t,n])=>`<div class="kpi"><b>${n}</b><span>${t}</span></div>`).join("")}</div>`; }); }
   if(S.dTab==="documenten") laadBestanden(d);
-  const bo=$("#bronOpslaan"); if(bo) bo.onclick=async()=>{ const b=$("#bron").value, t=$("#bronD").value.trim(); try{ await bewaarExtra(d,{bron:b||null,bron_detail:t||null}); logRegel(d,`Bron: ${b||"onbekend"}${t?" ("+t+")":""}`,"bron"); toast("Bron opgeslagen"); render(); }catch(x){ toast("Opslaan lukte niet: "+x.message); } };
+  const bo=$("#bronOpslaan"); if(bo) bo.onclick=async()=>{ const b=$("#bron").value, t=$("#bronD").value.trim(), rl=$("#bronRel")?.value||null; try{ await bewaarExtra(d,{bron:b||null,bron_detail:t||null,relatie:rl}); if(rl){ const r=S.relaties.find(y=>y.id===rl); if(r) logRegel(relSl(rl),`Dossier gekoppeld: ${d.adres}, ${d.plaats}`,"dossier"); } logRegel(d,`Bron: ${b||"onbekend"}${t?" ("+t+")":""}`,"bron"); toast("Bron opgeslagen"); render(); }catch(x){ toast("Opslaan lukte niet: "+x.message); } };
   const lo=$("#logOpslaan"); if(lo) lo.onclick=async()=>{ const t=$("#logTekst").value.trim(); if(!t) return; lo.disabled=true; await logRegel(d,t,"notitie"); render(); };
 }
 
@@ -1234,6 +1258,162 @@ document.addEventListener("dragover",e=>{ const k=e.target.closest?.("[data-drop
 document.addEventListener("drop",async e=>{ const k=e.target.closest?.("[data-drop]"); if(!k) return; e.preventDefault(); k.classList.remove("over"); const d=S.dossiers.find(x=>x.rij===+e.dataTransfer.getData("text/plain")); if(!d||d.status===k.dataset.drop) return;
   const oud=d.status; d.status=k.dataset.drop; render();
   try{ d.status=oud; await zetStatus(d,k.dataset.drop); toast(`${d.adres}: ${k.dataset.drop}`); render(); laadAlles(); }catch(x){ d.status=oud; render(); toast("Lukte niet: "+x.message); } });
+
+
+/* ---------- RELATIES (makelaars, VvE's, verwijzers) ---------- */
+S.relaties=[]; S.relFilter="alle"; S.relZoek="";
+const REL_SOORT=["Makelaar","VvE / beheerder","Verwijzer","Aannemer","Overig"];
+const REL_STATUS=[["Te benaderen","#7a8a8f"],["Benaderd","#4fa8d8"],["In gesprek","#f4c24e"],["Partner","#6bbf7a"],["Geen interesse","#c9cfd1"]];
+const RKLEUR=Object.fromEntries(REL_STATUS);
+const relChip=s=>`<span class="chip" style="background:${RKLEUR[s]||"#7a8a8f"};color:${s==="In gesprek"||s==="Geen interesse"?"#1e2326":"#fff"}">${esc(s)}</span>`;
+const relSl=id=>"rel:"+id;
+async function laadRelaties(){
+  const {data,error}=await sb.from("relaties").select("*").order("naam");
+  if(error) throw new Error("Relaties: "+error.message+(/relation|does not exist|schema cache/i.test(error.message)?" — voer relaties-setup.sql uit in Supabase.":""));
+  S.relaties=data||[];
+}
+const dossiersVanRelatie=id=>S.dossiers.filter(d=>S.extra[dsl(d)]?.relatie===id);
+function vRelaties(){
+  const t=vandaag(), q=S.relZoek.trim().toLowerCase();
+  let l=S.relaties.filter(r=>S.relFilter==="alle"||r.status===S.relFilter||(S.relFilter==="actie"&&r.volgende_datum&&r.volgende_datum<=t));
+  if(q) l=l.filter(r=>[r.naam,r.organisatie,r.plaats,r.email,r.telefoon,r.soort].join(" ").toLowerCase().includes(q));
+  l.sort((a,b)=>(a.volgende_datum||"9999").localeCompare(b.volgende_datum||"9999")||String(a.organisatie||a.naam).localeCompare(String(b.organisatie||b.naam)));
+  const tel=s=>S.relaties.filter(r=>r.status===s).length, actie=S.relaties.filter(r=>r.volgende_datum&&r.volgende_datum<=t).length;
+  return `<div class="balk"><h1>Relaties</h1><button class="btn geel" data-nieuwerel>+ Relatie</button></div>
+  ${fout("relaties")}
+  <div class="relfilter">${[["alle","Alle",S.relaties.length],["actie","Actie nodig",actie],...REL_STATUS.map(([s])=>[s,s,tel(s)])].map(([k,t,n])=>`<button data-relfilter="${esc(k)}" class="${S.relFilter===k?"aan":""}">${esc(t)} <small>${n}</small></button>`).join("")}</div>
+  <input type="search" id="relzoek" class="relzoek" placeholder="Zoek op naam, kantoor of plaats" value="${esc(S.relZoek)}">
+  ${l.length?`<div class="rellijst">${l.map(r=>{ const n=dossiersVanRelatie(r.id).length, laat=r.volgende_datum&&r.volgende_datum<=t;
+    return `<button class="relkaart" data-rel="${r.id}"><div class="rk-kop"><b>${esc(r.organisatie||r.naam)}</b>${relChip(r.status)}</div>
+      <span>${esc(r.organisatie?r.naam:"")}${r.organisatie&&r.plaats?" · ":""}${esc(r.plaats||"")}</span>
+      <span class="rk-meta">${esc(r.soort)}${r.laatst_contact?` · laatst contact ${esc(kortDatum(r.laatst_contact))}`:""}${n?` · <b>${n} dossier${n>1?"s":""}</b>`:""}</span>
+      ${r.volgende_actie||r.volgende_datum?`<span class="rk-volg${laat?" laat":""}">→ ${esc(r.volgende_actie||"Opvolgen")}${r.volgende_datum?" · "+esc(kortDatum(r.volgende_datum)):""}</span>`:""}</button>`; }).join("")}</div>`
+   :`<div class="leeg">${S.relaties.length?"Geen relaties in deze selectie.":"Nog geen relaties. Voeg de makelaars en beheerders toe die je benadert."}</div>`}`;
+}
+function relatiePaneel(r){
+  const nieuw=!r.id;
+  const m=document.createElement("div"); m.className="modal"; m.setAttribute("role","dialog"); m.setAttribute("aria-modal","true");
+  const tel=telIntl(r.telefoon), ds=nieuw?[]:dossiersVanRelatie(r.id);
+  m.innerHTML=`<div class="doos"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><div><div class="sub" style="margin:0">Relatie</div><h1>${nieuw?"Nieuwe relatie":esc(r.organisatie||r.naam)}</h1></div><button class="btn klein licht" data-sluit>Sluiten</button></div>
+  ${nieuw?"":`<div class="knoppen" style="margin:0 0 12px">${r.telefoon?`<a class="btn klein licht" href="tel:${esc(String(r.telefoon).replace(/\s/g,""))}">Bellen</a><a class="btn klein licht" target="_blank" rel="noopener" href="https://wa.me/${esc(tel)}">WhatsApp</a>`:""}${r.email?`<a class="btn klein licht" href="mailto:${esc(r.email)}">Mail</a>`:""}${r.website&&https(r.website)?`<a class="btn klein licht" target="_blank" rel="noopener" href="${esc(r.website)}">Website</a>`:""}</div>`}
+  <form id="rf"><div class="raster">
+    <div><label for="r_org">Kantoor / organisatie</label><input id="r_org" name="organisatie" type="text" value="${esc(r.organisatie||"")}" placeholder="Bijv. Huis van Groningen"></div>
+    <div><label for="r_naam">Contactpersoon</label><input id="r_naam" name="naam" type="text" required value="${esc(r.naam||"")}"></div>
+    <div><label for="r_soort">Soort</label><select id="r_soort" name="soort">${REL_SOORT.map(s=>`<option ${(r.soort||"Makelaar")===s?"selected":""}>${s}</option>`).join("")}</select></div>
+    <div><label for="r_status">Status</label><select id="r_status" name="status">${REL_STATUS.map(([s])=>`<option ${(r.status||"Te benaderen")===s?"selected":""}>${s}</option>`).join("")}</select></div>
+    <div><label for="r_mail">E-mail</label><input id="r_mail" name="email" type="email" value="${esc(r.email||"")}"></div>
+    <div><label for="r_tel">Telefoon</label><input id="r_tel" name="telefoon" type="tel" value="${esc(r.telefoon||"")}"></div>
+    <div><label for="r_plaats">Plaats</label><input id="r_plaats" name="plaats" type="text" value="${esc(r.plaats||"")}"></div>
+    <div><label for="r_web">Website</label><input id="r_web" name="website" type="url" value="${esc(r.website||"")}" placeholder="https://"></div>
+    <div><label for="r_va">Volgende actie</label><input id="r_va" name="volgende_actie" type="text" value="${esc(r.volgende_actie||"")}" placeholder="Bijv. nabellen over mail"></div>
+    <div><label for="r_vd">Datum volgende actie</label><input id="r_vd" name="volgende_datum" type="date" value="${esc(r.volgende_datum||"")}"></div>
+    <div class="w"><label for="r_not">Notities</label><textarea id="r_not" name="notities">${esc(r.notities||"")}</textarea></div>
+  </div><div id="rm"></div>
+  <div class="knoppen"><button class="btn" id="rOpslaan">Opslaan</button><button class="btn licht" type="button" data-sluit>Annuleren</button>${nieuw?"":`<button class="btn licht" type="button" id="rWeg" style="margin-left:auto;color:var(--rood)">Verwijderen</button>`}</div></form>
+  ${nieuw?"":`<h2>Contactmomenten</h2><div class="relcontact"><input type="text" id="rcTekst" placeholder="Bijv. Mail gestuurd over samenwerking"><input type="date" id="rcDatum" value="${vandaag()}"><button class="btn klein" type="button" id="rcKnop">Toevoegen</button></div>
+  <div id="rcLijst" class="rclijst"><p class="sub">Laden…</p></div>
+  <h2>Dossiers via deze relatie</h2>${ds.length?ds.map(d=>`<a class="regel rellink" href="#dossier/${d.rij}" data-sluitnav><div class="wat"><b>${esc(d.adres)}, ${esc(d.plaats)}</b><span>${esc(d.naam)}</span></div>${chip(d.status)}</a>`).join(""):'<p class="sub" style="margin:0">Nog geen dossiers gekoppeld. Dat doe je in een dossier bij Documenten → Bron van de klant.</p>'}`}
+  </div>`;
+  document.body.appendChild(m);
+  const sluit=()=>{ m.remove(); document.removeEventListener("keydown",kd); }, kd=e=>{ if(e.key==="Escape") sluit(); }; document.addEventListener("keydown",kd);
+  m.addEventListener("click",e=>{ if(e.target===m||e.target.closest("[data-sluit]")) sluit(); if(e.target.closest("[data-sluitnav]")) sluit(); });
+  if(nieuw) setTimeout(()=>m.querySelector("#r_org").focus(),50);
+  const f=m.querySelector("#rf");
+  f.onsubmit=async e=>{ e.preventDefault(); const fd=new FormData(f), g=k=>String(fd.get(k)??"").trim()||null;
+    const rec={naam:g("naam"),organisatie:g("organisatie"),soort:g("soort"),status:g("status"),email:g("email"),telefoon:g("telefoon"),plaats:g("plaats"),website:g("website"),volgende_actie:g("volgende_actie"),volgende_datum:g("volgende_datum"),notities:g("notities"),gewijzigd:new Date().toISOString()};
+    const b=m.querySelector("#rOpslaan"); b.disabled=true; b.textContent="Opslaan…";
+    const {data,error}=await (nieuw?sb.from("relaties").insert(rec).select().single():sb.from("relaties").update(rec).eq("id",r.id).select().single());
+    if(error){ m.querySelector("#rm").innerHTML=`<div class="melding fout">${esc(error.message)}</div>`; b.disabled=false; b.textContent="Opslaan"; return; }
+    if(!nieuw&&rec.status!==r.status) logRegel(relSl(r.id),`Status: ${r.status} → ${rec.status}`,"status");
+    S.relaties=S.relaties.filter(x=>x.id!==data.id).concat(data); sluit(); render(); toast(nieuw?"Relatie toegevoegd":"Opgeslagen"); };
+  if(nieuw) return;
+  m.querySelector("#rWeg").onclick=async()=>{ if(!confirm(`${r.organisatie||r.naam} verwijderen? Gekoppelde dossiers blijven bestaan.`)) return;
+    const {error}=await sb.from("relaties").delete().eq("id",r.id); if(error) return toast(error.message);
+    S.relaties=S.relaties.filter(x=>x.id!==r.id); sluit(); render(); toast("Verwijderd"); };
+  const lijst=m.querySelector("#rcLijst");
+  const toonLog=l=>{ lijst.innerHTML=l.length?l.map(x=>`<div class="rc"><span>${esc(new Date(x.tijd).toLocaleDateString("nl-NL",{day:"numeric",month:"short",year:"numeric"}))}</span><div>${esc(x.tekst)}</div></div>`).join(""):'<p class="sub" style="margin:0">Nog geen contactmomenten.</p>'; };
+  laadLog(relSl(r.id)).then(toonLog).catch(x=>lijst.innerHTML=`<p class="sub">${esc(x.message)}</p>`);
+  m.querySelector("#rcKnop").onclick=async()=>{ const t=m.querySelector("#rcTekst").value.trim(), dt=m.querySelector("#rcDatum").value||vandaag(); if(!t) return;
+    const {data,error}=await sb.from("dossier_log").insert({dossier:relSl(r.id),tekst:t,soort:"contact",tijd:new Date(dt+"T12:00:00").toISOString()}).select().single();
+    if(error) return toast(error.message);
+    (S.log[relSl(r.id)]=S.log[relSl(r.id)]||[]).unshift(data); S.log[relSl(r.id)].sort((a,b)=>String(b.tijd).localeCompare(String(a.tijd)));
+    const upd={laatst_contact:dt>(r.laatst_contact||"")?dt:r.laatst_contact,status:r.status==="Te benaderen"?"Benaderd":r.status,gewijzigd:new Date().toISOString()};
+    await sb.from("relaties").update(upd).eq("id",r.id); Object.assign(r,upd);
+    m.querySelector("#rcTekst").value=""; toonLog(S.log[relSl(r.id)]); if(upd.status!==m.querySelector("#r_status").value) m.querySelector("#r_status").value=upd.status; toast("Contactmoment toegevoegd"); };
+}
+function relatieActies(){ const t=vandaag(); return S.relaties.filter(r=>r.volgende_datum&&r.volgende_datum<=t&&r.status!=="Geen interesse").map(r=>({k:RB.blauw,t:r.organisatie||r.naam,s:`${r.volgende_actie||"Relatie opvolgen"}${r.volgende_datum<t?" (sinds "+kortDatum(r.volgende_datum)+")":" (vandaag)"}`,rel:r.id})); }
+document.addEventListener("click",e=>{
+  if(e.target.closest(".modal")&&!e.target.closest("[data-rel]")) return;
+  const r=e.target.closest("[data-rel]"); if(r){ const x=S.relaties.find(y=>y.id===r.dataset.rel); if(x) relatiePaneel(x); return; }
+  if(e.target.closest("[data-nieuwerel]")) return relatiePaneel({});
+  const f=e.target.closest("[data-relfilter]"); if(f){ S.relFilter=f.dataset.relfilter; render(); }
+});
+document.addEventListener("input",e=>{ if(e.target.id==="relzoek"){ S.relZoek=e.target.value; const pos=e.target.selectionStart; render(); const z=$("#relzoek"); if(z){ z.focus(); z.setSelectionRange(pos,pos); } } });
+
+/* ---------- OPNAMERAPPORT (pdf) ---------- */
+let pdfLib=null;
+function laadScript(src){ return new Promise((ok,nee)=>{ const s=document.createElement("script"); s.src=src; s.onload=ok; s.onerror=()=>nee(new Error("Kon "+src+" niet laden")); document.head.appendChild(s); }); }
+async function pdfKlaar(){ if(pdfLib) return pdfLib;
+  await laadScript("https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js");
+  await laadScript("https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js");
+  pdfLib=window.jspdf.jsPDF; return pdfLib; }
+const rNum=v=>{ const n=parseFloat(String(v??"").replace(",",".")); return isFinite(n)?n:0; };
+const rM2=n=>n?n.toLocaleString("nl-NL",{maximumFractionDigits:2})+" m²":"";
+const rOpp=x=>x.soort==="dakvlak"?rNum(x.afstand)*rNum(x.breedte):rNum(x.hoogte)*rNum(x.lengte);
+const rMaat=x=>x.soort==="dakvlak"?(x.afstand||x.breedte?`${x.afstand||"?"} × ${x.breedte||"?"} m`:""):(x.hoogte||x.lengte?`${x.hoogte||"?"} × ${x.lengte||"?"} m`:"");
+const rEl=l=>(l||[]).map(e=>`${e.aantal||1}× ${e.type}`).join(", ");
+async function maakOpnameRapport(d,opslaan){
+  const o=opnameVan(d); if(!o) throw new Error("Geen opname gevonden voor dit adres");
+  const {data,error}=await sb.from("dossiers").select("*").eq("id",o.id).single(); if(error) throw error;
+  const jsPDF=await pdfKlaar(), doc=new jsPDF({unit:"mm",format:"a4"}), W=210, M=16;
+  const PET=[31,89,104], PETD=[23,63,74], RBK=["#e5574f","#f08a3e","#f4c24e","#6bbf7a","#4fa8d8","#8c6bc8"];
+  const obj=data.data?.objecten||[];
+  let nR=0,nD=0,nG=0,sc=0,opp=0; for(const x of obj){ for(const r of x.ruimtes||[]){ nR++; for(const z of [...(r.delen||[]),...(r.wanden||[]),...(r.dakvlakken||[])]){ nD++; sc+=parseInt(z.schades)||0; opp+=rOpp(z); } } for(const g of x.gevels||[]){ nG++; sc+=parseInt(g.schades)||0; } }
+  // kop
+  doc.setFillColor(...PET); doc.rect(0,0,W,32,"F");
+  doc.setFillColor(255,255,255); doc.rect(M,8,16,16,"F"); doc.setTextColor(...PET); doc.setFont("helvetica","bold"); doc.setFontSize(9); doc.text("SGG",M+8,17.6,{align:"center"});
+  doc.setTextColor(255,255,255); doc.setFontSize(16); doc.text("SGG-Advies",M+21,15); doc.setFont("helvetica","normal"); doc.setFontSize(9); doc.setTextColor(214,227,231); doc.text("Intermediair aardbevingsschade",M+21,20.5);
+  doc.setTextColor(255,255,255); doc.text(["050 234 0043","contact@sggadvies.nl","sggadvies.nl"],W-M,12,{align:"right",lineHeightFactor:1.5});
+  RBK.forEach((k,i)=>{ doc.setFillColor(k); doc.rect(i*W/6,32,W/6+0.2,1.6,"F"); });
+  // titel + gegevens
+  let y=46; doc.setTextColor(...PETD); doc.setFont("helvetica","bold"); doc.setFontSize(20); doc.text("Opnamerapport aardbevingsschade",M,y);
+  y+=9; doc.setFontSize(10); doc.setTextColor(30,35,38);
+  const adres=d.adres||[data.straat,data.huisnummer,data.toevoeging].filter(Boolean).join(" ");
+  const rijen=[["Adres",`${adres}, ${d.postcode||data.postcode||""} ${d.plaats||data.woonplaats||""}`],["Gemeente",data.gemeente||""],["Eigenaar / klant",d.naam||""],["Datum opname",d.dOpname?nlDatum(d.dOpname)+(d.tOpname?" om "+d.tOpname:""):""],["IMG-dossier",[d.anr,d.snr].filter(Boolean).join(" · ")],["Opgenomen door","F.A.R. Atsma, SGG-Advies"],["Rapportdatum",nlDatum(vandaag())]].filter(r=>r[1]);
+  doc.autoTable({startY:y,body:rijen,theme:"plain",styles:{fontSize:10,cellPadding:{top:1.2,bottom:1.2,left:0,right:4}},columnStyles:{0:{fontStyle:"bold",textColor:PET,cellWidth:42}},margin:{left:M,right:M}});
+  y=doc.lastAutoTable.finalY+6;
+  // samenvatting
+  doc.setFillColor(230,241,243); doc.rect(M,y,W-2*M,16,"F");
+  const kpi=[[obj.length,"objecten"],[nR,"ruimtes"],[nD,"wanden / dakvlakken"],[nG,"gevels"],[sc,"schades"]], bw=(W-2*M)/kpi.length;
+  kpi.forEach(([n,t],i)=>{ doc.setFont("helvetica","bold"); doc.setFontSize(14); doc.setTextColor(...PETD); doc.text(String(n),M+bw*i+bw/2,y+7.5,{align:"center"}); doc.setFont("helvetica","normal"); doc.setFontSize(8); doc.setTextColor(74,83,88); doc.text(t,M+bw*i+bw/2,y+12.5,{align:"center"}); });
+  y+=22; if(opp){ doc.setFontSize(9); doc.setTextColor(74,83,88); doc.text(`Totale opgenomen wandoppervlakte binnen: ${rM2(opp)} (bruto)`,M,y); y+=6; }
+  const kopStijl={fillColor:PET,textColor:255,fontStyle:"bold",fontSize:8.5};
+  const tabel=(titel,kol,body)=>{ if(y>255){ doc.addPage(); y=20; } doc.setFont("helvetica","bold"); doc.setFontSize(11); doc.setTextColor(...PETD); doc.text(titel,M,y); y+=2;
+    doc.autoTable({startY:y,head:[kol],body,theme:"grid",headStyles:kopStijl,styles:{fontSize:8.5,cellPadding:1.8,lineColor:[213,218,216],lineWidth:0.2,valign:"top"},columnStyles:{0:{cellWidth:26}},margin:{left:M,right:M,top:20}});
+    y=doc.lastAutoTable.finalY+7; };
+  for(const x of obj){
+    if(y>240){ doc.addPage(); y=20; }
+    doc.setFillColor(...PET); doc.rect(M,y-4.5,W-2*M,7,"F"); doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(11); doc.text(`${x.naam||"Object"}${x.type?"  ·  "+x.type:""}`,M+2,y); y+=8;
+    for(const r of x.ruimtes||[]){ const dl=[...(r.delen||[]),...(r.wanden||[]),...(r.dakvlakken||[])];
+      tabel(`${r.naam||r.type||"Ruimte"} — ${dl.reduce((t,z)=>t+(parseInt(z.schades)||0),0)} schade(s)`,["Onderdeel","Maten","Opp.","Afwerking","Saus","Aan/in wand","Schades","Notities"],
+        dl.length?dl.map(z=>[z.naam||(z.soort==="dakvlak"?"Dakvlak":"Wand"),rMaat(z),rM2(rOpp(z)),z.afwerking||"",z.saus?"ja":"",rEl(z.elementen),String(parseInt(z.schades)||0),z.notities||""]):[["—","","","","","","","Geen wanden vastgelegd"]]); }
+    if((x.gevels||[]).length) tabel("Gevels",["Gevel","Maten","Opp.","Materiaal","Saus","Armaturen","Schades","Notities"],
+      x.gevels.map(g=>["Gevel "+(g.nummer||""),g.lengte||g.hoogte?`${g.lengte||"?"} × ${g.hoogte||"?"} m`:"",rM2(rNum(g.lengte)*rNum(g.hoogte)),g.materiaal||"",g.saus?"ja":"",rEl(g.elementen),String(parseInt(g.schades)||0),g.notities||""]));
+  }
+  if(!obj.length){ doc.setFontSize(10); doc.setTextColor(74,83,88); doc.text("Er zijn nog geen objecten vastgelegd in de opname-app.",M,y); }
+  // voettekst
+  const n=doc.getNumberOfPages(); for(let i=1;i<=n;i++){ doc.setPage(i); doc.setFontSize(7.5); doc.setTextColor(74,83,88); doc.setFont("helvetica","normal");
+    doc.text("F.A.R. Atsma h.o.d.n. SGG-Advies · Turfsingel 28-5, 9712 KR Groningen · KvK 95106227 · 050 234 0043 · contact@sggadvies.nl",M,289); doc.text(`Pagina ${i} van ${n}`,W-M,289,{align:"right"}); }
+  const naam=`Opnamerapport - ${adres} - ${vandaag()}.pdf`.replace(/[\\/:*?"<>|]+/g,"-");
+  if(!opslaan){ doc.save(naam); return {naam}; }
+  const b64=doc.output("datauristring").split(",")[1];
+  await api("upload",{naam:mapNaamVan(d),bestandsnaam:naam,mime:"application/pdf",data:b64});
+  logRegel(d,`Opnamerapport opgeslagen in Drive: ${naam}`,"checklist"); return {naam};
+}
+document.addEventListener("click",async e=>{ const k=e.target.closest("[data-rapport]"); if(!k) return; const d=S.dossiers.find(x=>x.rij===+k.dataset.rapport); if(!d) return;
+  const opslaan=k.dataset.wijze==="drive", oud=k.textContent; k.disabled=true; k.textContent=opslaan?"Opslaan in Drive…":"Rapport maken…";
+  try{ const r=await maakOpnameRapport(d,opslaan); toast(opslaan?"Opgeslagen in Drive: "+r.naam:"Rapport gedownload"); if(opslaan&&S.dTab==="documenten") render(); }
+  catch(x){ toast(scriptOud(x)); } finally{ k.disabled=false; k.textContent=oud; } });
 
 /* ============ Klikken ============ */
 document.addEventListener("click",async e=>{
