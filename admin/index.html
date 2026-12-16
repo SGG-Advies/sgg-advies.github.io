@@ -239,6 +239,7 @@ button.soort{border-style:dashed}
 
 .relfilter{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px}.relfilter button{border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);border-radius:999px;padding:6px 12px;font:inherit;font-size:14px;cursor:pointer;color:#fff}.relfilter button small{color:#cfe6ea;margin-left:2px}main .relfilter button.aan{background:#fff;color:#1f5968;border-color:#fff;font-weight:600}main .relfilter button.aan small{color:#4a5358}
 .relzoek{width:100%;max-width:420px;margin-bottom:14px}
+.reltabel tbody tr{cursor:pointer}.reltabel tbody tr:hover{background:#f4f7f7}.pk-laat{color:#c0392b!important;font-weight:600}
 .rellijst{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
 .relkaart{display:flex;flex-direction:column;gap:4px;text-align:left;background:#fff;border:1px solid var(--lijn,#d5dad8);border-radius:12px;padding:14px;font:inherit;color:inherit;cursor:pointer}.relkaart:hover{border-color:#1f5968;box-shadow:0 2px 10px rgba(31,89,104,.1)}
 .rk-kop{display:flex;justify-content:space-between;gap:8px;align-items:start}.rk-kop b{font-size:16px}.relkaart>span{font-size:14px;color:#4a5358}.rk-meta{font-size:13px!important;color:#7a8a8f!important}
@@ -1273,22 +1274,40 @@ async function laadRelaties(){
   S.relaties=data||[];
 }
 const dossiersVanRelatie=id=>S.dossiers.filter(d=>S.extra[dsl(d)]?.relatie===id);
+const REL_VOLGENDE={"Te benaderen":"Benaderd","Benaderd":"In gesprek","In gesprek":"Partner"};
+const relNaam=r=>r.organisatie||r.naam;
+function relSorteer(l,t){ const pos=s=>{const i=REL_STATUS.findIndex(([x])=>x===s);return i<0?99:i;};
+  return l.slice().sort((a,b)=>pos(a.status)-pos(b.status)||(a.volgende_datum||"9999").localeCompare(b.volgende_datum||"9999")||String(relNaam(a)).localeCompare(String(relNaam(b)))); }
 function vRelaties(){
   const t=vandaag(), q=S.relZoek.trim().toLowerCase();
-  let l=S.relaties.filter(r=>S.relFilter==="alle"||r.status===S.relFilter||(S.relFilter==="actie"&&r.volgende_datum&&r.volgende_datum<=t));
+  if(!S.rView){ try{S.rView=localStorage.getItem("sgg-rview")||"tabel";}catch(e){S.rView="tabel";} }
+  const pipe=S.rView==="pipeline";
+  let l=S.relaties.filter(r=>S.relFilter==="alle"||(S.relFilter==="actie"&&r.volgende_datum&&r.volgende_datum<=t)||(!pipe&&r.status===S.relFilter));
   if(q) l=l.filter(r=>[r.naam,r.organisatie,r.plaats,r.email,r.telefoon,r.soort].join(" ").toLowerCase().includes(q));
-  l.sort((a,b)=>(a.volgende_datum||"9999").localeCompare(b.volgende_datum||"9999")||String(a.organisatie||a.naam).localeCompare(String(b.organisatie||b.naam)));
-  const tel=s=>S.relaties.filter(r=>r.status===s).length, actie=S.relaties.filter(r=>r.volgende_datum&&r.volgende_datum<=t).length;
-  return `<div class="balk"><h1>Relaties</h1><button class="btn geel" data-nieuwerel>+ Relatie</button></div>
+  l=relSorteer(l,t);
+  const actie=S.relaties.filter(r=>r.volgende_datum&&r.volgende_datum<=t).length;
+  const filters=[["alle","Alle",S.relaties.length],["actie","Actie nodig",actie]];
+  return `<div class="balk"><h1>Relaties</h1><div class="schakel" role="group" aria-label="Weergave"><button data-rview="tabel" class="${!pipe?"aan":""}">Tabel</button><button data-rview="pipeline" class="${pipe?"aan":""}">Pipeline</button></div><button class="btn geel" data-nieuwerel>+ Relatie</button></div>
   ${fout("relaties")}
-  <div class="relfilter">${[["alle","Alle",S.relaties.length],["actie","Actie nodig",actie],...REL_STATUS.map(([s])=>[s,s,tel(s)])].map(([k,t,n])=>`<button data-relfilter="${esc(k)}" class="${S.relFilter===k?"aan":""}">${esc(t)} <small>${n}</small></button>`).join("")}</div>
-  <input type="search" id="relzoek" class="relzoek" placeholder="Zoek op naam, kantoor of plaats" value="${esc(S.relZoek)}">
-  ${l.length?`<div class="rellijst">${l.map(r=>{ const n=dossiersVanRelatie(r.id).length, laat=r.volgende_datum&&r.volgende_datum<=t;
-    return `<button class="relkaart" data-rel="${r.id}"><div class="rk-kop"><b>${esc(r.organisatie||r.naam)}</b>${relChip(r.status)}</div>
-      <span>${esc(r.organisatie?r.naam:"")}${r.organisatie&&r.plaats?" · ":""}${esc(r.plaats||"")}</span>
-      <span class="rk-meta">${esc(r.soort)}${r.laatst_contact?` · laatst contact ${esc(kortDatum(r.laatst_contact))}`:""}${n?` · <b>${n} dossier${n>1?"s":""}</b>`:""}</span>
-      ${r.volgende_actie||r.volgende_datum?`<span class="rk-volg${laat?" laat":""}">→ ${esc(r.volgende_actie||"Opvolgen")}${r.volgende_datum?" · "+esc(kortDatum(r.volgende_datum)):""}</span>`:""}</button>`; }).join("")}</div>`
-   :`<div class="leeg">${S.relaties.length?"Geen relaties in deze selectie.":"Nog geen relaties. Voeg de makelaars en beheerders toe die je benadert."}</div>`}`;
+  <div class="balk"><input type="search" id="relzoek" placeholder="Zoek op naam, kantoor of plaats" value="${esc(S.relZoek)}">${pipe?"":`<select id="relStatus"><option value="alle">Alle statussen</option>${REL_STATUS.map(([s])=>`<option ${S.relFilter===s?"selected":""}>${esc(s)}</option>`).join("")}</select>`}</div>
+  <div class="relfilter">${filters.map(([k,tk,n])=>`<button data-relfilter="${esc(k)}" class="${S.relFilter===k?"aan":""}">${esc(tk)} <small>${n}</small></button>`).join("")}</div>
+  ${!S.relaties.length?`<div class="leeg">Nog geen relaties. Voeg de makelaars en beheerders toe die je benadert.</div>`
+   :pipe?vRelPipeline(l,t)
+   :l.length?`<table class="stack reltabel"><thead><tr><th>Kantoor</th><th>Status</th><th>Plaats</th><th>Soort</th><th>Laatst contact</th><th>Volgende actie</th></tr></thead><tbody>
+  ${l.map(r=>{ const n=dossiersVanRelatie(r.id).length, laat=r.volgende_datum&&r.volgende_datum<=t;
+    return `<tr data-rel="${r.id}" tabindex="0"><td data-l="Kantoor"><b>${esc(relNaam(r))}</b>${r.organisatie&&r.naam?`<br><span style="color:var(--grijs);font-size:14px">${esc(r.naam)}</span>`:""}${n?`<br><span class="badge">${n} dossier${n>1?"s":""}</span>`:""}</td><td data-l="Status">${relChip(r.status)}</td><td data-l="Plaats">${esc(r.plaats||"")}</td><td data-l="Soort">${esc(r.soort||"")}</td><td data-l="Laatst contact">${r.laatst_contact?esc(kortDatum(r.laatst_contact)):"–"}</td><td data-l="Volgende actie">${r.volgende_actie||r.volgende_datum?`<span class="rk-volg${laat?" laat":""}">${esc(r.volgende_actie||"Opvolgen")}${r.volgende_datum?" · "+esc(kortDatum(r.volgende_datum)):""}</span>`:"–"}</td></tr>`; }).join("")}</tbody></table>`
+   :`<div class="leeg">Geen relaties in deze selectie.</div>`}`;
+}
+function vRelPipeline(l,t){
+  return `<div class="pipeline">${REL_STATUS.map(([s,k])=>{ const c=l.filter(r=>r.status===s), afg=s==="Geen interesse", toon=afg?c.slice(0,6):c;
+    return `<section class="pkol" data-rdrop="${esc(s)}" style="--c:${k}"><h3><span>${esc(s)}</span><b>${c.length}</b></h3>${toon.map(r=>{ const laat=r.volgende_datum&&r.volgende_datum<=t;
+      return `<article class="pkaart" draggable="true" data-rsleep="${r.id}"><button class="pk-open" data-rel="${r.id}"><b>${esc(relNaam(r))}</b><span>${esc([r.plaats,r.soort].filter(Boolean).join(" · "))}</span>${r.volgende_actie||r.volgende_datum?`<span class="${laat?"pk-laat":""}">→ ${esc(r.volgende_actie||"Opvolgen")}${r.volgende_datum?" · "+esc(kortDatum(r.volgende_datum)):""}</span>`:""}</button>${REL_VOLGENDE[s]?`<button class="pk-vol" data-relvolgende="${r.id}" title="Naar ${esc(REL_VOLGENDE[s])}">→ ${esc(REL_VOLGENDE[s])}</button>`:""}</article>`; }).join("")}${afg&&c.length>6?`<p class="meer">en nog ${c.length-6}</p>`:""}</section>`; }).join("")}</div>`;
+}
+async function zetRelStatus(r,s){
+  const oud=r.status; if(oud===s) return;
+  const upd={status:s,gewijzigd:new Date().toISOString()};
+  const {error}=await sb.from("relaties").update(upd).eq("id",r.id); if(error) throw error;
+  Object.assign(r,upd); logRegel(relSl(r.id),`Status: ${oud} → ${s}`,"status");
 }
 function relatiePaneel(r){
   const nieuw=!r.id;
@@ -1346,8 +1365,19 @@ document.addEventListener("click",e=>{
   if(e.target.closest(".modal")&&!e.target.closest("[data-rel]")) return;
   const r=e.target.closest("[data-rel]"); if(r){ const x=S.relaties.find(y=>y.id===r.dataset.rel); if(x) relatiePaneel(x); return; }
   if(e.target.closest("[data-nieuwerel]")) return relatiePaneel({});
-  const f=e.target.closest("[data-relfilter]"); if(f){ S.relFilter=f.dataset.relfilter; render(); }
+  const f=e.target.closest("[data-relfilter]"); if(f){ S.relFilter=f.dataset.relfilter; render(); return; }
+  const rv=e.target.closest("[data-rview]"); if(rv){ S.rView=rv.dataset.rview; if(S.rView==="pipeline"&&S.relFilter!=="actie") S.relFilter="alle"; try{localStorage.setItem("sgg-rview",S.rView);}catch(x){} render(); return; }
+  const vo=e.target.closest("[data-relvolgende]"); if(vo){ const r=S.relaties.find(y=>y.id===vo.dataset.relvolgende); const n=r&&REL_VOLGENDE[r.status]; if(!n) return; vo.disabled=true;
+    zetRelStatus(r,n).then(()=>{ toast(`${relNaam(r)}: ${n}`); render(); }).catch(x=>{ vo.disabled=false; toast("Lukte niet: "+x.message); }); }
 });
+document.addEventListener("change",e=>{ if(e.target.id==="relStatus"){ S.relFilter=e.target.value; render(); } });
+document.addEventListener("keydown",e=>{ if(e.key==="Enter"&&e.target.matches?.("tr[data-rel]")){ const x=S.relaties.find(y=>y.id===e.target.dataset.rel); if(x) relatiePaneel(x); } });
+document.addEventListener("dragstart",e=>{ const k=e.target.closest?.("[data-rsleep]"); if(k){ e.dataTransfer.setData("text/plain","rel:"+k.dataset.rsleep); k.classList.add("sleept"); } });
+document.addEventListener("dragend",e=>{ e.target.closest?.("[data-rsleep]")?.classList.remove("sleept"); });
+document.addEventListener("dragover",e=>{ const k=e.target.closest?.("[data-rdrop]"); if(k){ e.preventDefault(); document.querySelectorAll(".pkol.over").forEach(x=>x!==k&&x.classList.remove("over")); k.classList.add("over"); } });
+document.addEventListener("drop",async e=>{ const k=e.target.closest?.("[data-rdrop]"); if(!k) return; e.preventDefault(); k.classList.remove("over");
+  const v=e.dataTransfer.getData("text/plain"); if(!v.startsWith("rel:")) return; const r=S.relaties.find(y=>y.id===v.slice(4)); if(!r||r.status===k.dataset.rdrop) return;
+  try{ await zetRelStatus(r,k.dataset.rdrop); toast(`${relNaam(r)}: ${k.dataset.rdrop}`); }catch(x){ toast("Lukte niet: "+x.message); } render(); });
 document.addEventListener("input",e=>{ if(e.target.id==="relzoek"){ S.relZoek=e.target.value; const pos=e.target.selectionStart; render(); const z=$("#relzoek"); if(z){ z.focus(); z.setSelectionRange(pos,pos); } } });
 
 /* ---------- OPNAMERAPPORT (pdf) ---------- */
