@@ -271,6 +271,16 @@ table{border-collapse:separate;border-spacing:0;border-radius:12px;overflow:hidd
 .pkol h3{margin:2px 4px 10px}
 .pkaart{box-shadow:0 1px 2px rgba(0,0,0,.12);margin-bottom:8px}
 @media(max-width:700px){.pkol{min-height:200px}}
+
+/* max 5 kaarten per baan, daarna scrollen */
+.pkol{min-height:160px;display:flex;flex-direction:column}
+.pkaarten{position:relative;overflow-y:auto;overscroll-behavior:contain;margin:0 -4px;padding:0 4px 2px}
+.pkaarten.vol{-webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 20px),transparent);mask-image:linear-gradient(180deg,#000 calc(100% - 20px),transparent)}
+.pkaarten.vol.eind{-webkit-mask-image:none;mask-image:none}
+.pkaarten::-webkit-scrollbar{width:8px}
+.pkaarten::-webkit-scrollbar-track{background:transparent}
+.pkaarten::-webkit-scrollbar-thumb{background:rgba(255,255,255,.3);border-radius:999px;border:2px solid transparent;background-clip:padding-box}
+@supports not selector(::-webkit-scrollbar){.pkaarten{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.35) transparent}}
 </style>
 </head>
 <body>
@@ -720,9 +730,15 @@ function render(){
   const v=view();
   app.innerHTML=kop()+`<main class="v-${v}">${v==="dossier"?vDossierPagina():v==="dossiers"?vDossiers():v==="agenda"?vAgendaNieuw():v==="relaties"?vRelaties():v==="tools"?vTools():v==="flyeren"?vFlyeren():v==="facturen"?vFacturen():v==="aanvragen"?vAanvragen():vStart()}</main>`;
   app.insertAdjacentHTML("beforeend",onderbalk());
-  koppel(); naDossierRender();
+  koppel(); naDossierRender(); pkHoogte();
   if(view()==="flyeren"&&S.user&&!S.cfgFout) initKaart().catch(e=>{const k=$("#kaartmelding"); if(k){k.textContent=e.message;k.hidden=false;}});
 }
+function pkHoogte(){
+  document.querySelectorAll(".pkaarten").forEach(el=>{ const k=el.children; el.style.maxHeight=""; el.classList.remove("vol");
+    if(k.length>5){ el.style.maxHeight=(k[5].offsetTop+12)+"px"; el.classList.add("vol"); } });
+}
+document.addEventListener("scroll",e=>{ const p=e.target; if(p&&p.classList&&p.classList.contains("pkaarten")) p.classList.toggle("eind",p.scrollTop+p.clientHeight>=p.scrollHeight-4); },true);
+window.addEventListener("resize",()=>{ clearTimeout(window.__pkT); window.__pkT=setTimeout(pkHoogte,150); });
 function koppel(){
   $("#uitlog").onclick=async()=>{ await sb.auth.signOut(); S.user=null; S.mfaOk=false; location.hash=""; render(); };
   const vv=$("#ververs"); if(vv) vv.onclick=async()=>{ vv.disabled=true; vv.textContent="Laden…"; await laadAlles(); toast("Bijgewerkt"); };
@@ -1156,8 +1172,8 @@ async function naDossierRender(){
 
 /* ---------- pipeline ---------- */
 function vPipeline(l){
-  return `<div class="pipeline">${STATUS.map(([s,k])=>{ const c=l.filter(d=>d.status===s), afg=["Betaald","Afgewezen"].includes(s), toon=afg?c.slice(0,6):c;
-    return `<section class="pkol" data-drop="${esc(s)}" style="--c:${k}"><h3><span>${esc(s)}</span><b>${c.length}</b></h3>${toon.map(d=>`<article class="pkaart" draggable="true" data-sleep="${d.rij}"><button class="pk-open" data-open="${d.rij}"><b>${esc(d.adres)}</b><span>${esc(d.plaats)} · ${esc(d.naam)}</span>${d.dOpname?`<span>Opname ${esc(kortDatum(d.dOpname))}${d.tOpname?" "+esc(d.tOpname):""}</span>`:""}</button>${VOLGENDE[s]?`<button class="pk-vol" data-volgende="${d.rij}" title="Naar ${esc(VOLGENDE[s])}">→ ${esc(VOLGENDE[s])}</button>`:""}</article>`).join("")}${afg&&c.length>6?`<p class="meer">en nog ${c.length-6}</p>`:""}</section>`; }).join("")}</div>`;
+  return `<div class="pipeline">${STATUS.map(([s,k])=>{ const c=l.filter(d=>d.status===s), afg=false, toon=c;
+    return `<section class="pkol" data-drop="${esc(s)}" style="--c:${k}"><h3><span>${esc(s)}</span><b>${c.length}</b></h3><div class="pkaarten">${toon.map(d=>`<article class="pkaart" draggable="true" data-sleep="${d.rij}"><button class="pk-open" data-open="${d.rij}"><b>${esc(d.adres)}</b><span>${esc(d.plaats)} · ${esc(d.naam)}</span>${d.dOpname?`<span>Opname ${esc(kortDatum(d.dOpname))}${d.tOpname?" "+esc(d.tOpname):""}</span>`:""}</button>${VOLGENDE[s]?`<button class="pk-vol" data-volgende="${d.rij}" title="Naar ${esc(VOLGENDE[s])}">→ ${esc(VOLGENDE[s])}</button>`:""}</article>`).join("")}</div></section>`; }).join("")}</div>`;
 }
 
 /* ---------- zoeken ---------- */
@@ -1312,9 +1328,9 @@ function vRelaties(){
    :`<div class="leeg">Geen relaties in deze selectie.</div>`}`;
 }
 function vRelPipeline(l,t){
-  return `<div class="pipeline">${REL_STATUS.map(([s,k])=>{ const c=l.filter(r=>r.status===s), afg=s==="Geen interesse", toon=afg?c.slice(0,6):c;
-    return `<section class="pkol" data-rdrop="${esc(s)}" style="--c:${k}"><h3><span>${esc(s)}</span><b>${c.length}</b></h3>${toon.map(r=>{ const laat=r.volgende_datum&&r.volgende_datum<=t;
-      return `<article class="pkaart" draggable="true" data-rsleep="${r.id}"><button class="pk-open" data-rel="${r.id}"><b>${esc(relNaam(r))}</b><span>${esc([r.plaats,r.soort].filter(Boolean).join(" · "))}</span>${r.volgende_actie||r.volgende_datum?`<span class="${laat?"pk-laat":""}">→ ${esc(r.volgende_actie||"Opvolgen")}${r.volgende_datum?" · "+esc(kortDatum(r.volgende_datum)):""}</span>`:""}</button>${REL_VOLGENDE[s]?`<button class="pk-vol" data-relvolgende="${r.id}" title="Naar ${esc(REL_VOLGENDE[s])}">→ ${esc(REL_VOLGENDE[s])}</button>`:""}</article>`; }).join("")}${afg&&c.length>6?`<p class="meer">en nog ${c.length-6}</p>`:""}</section>`; }).join("")}</div>`;
+  return `<div class="pipeline">${REL_STATUS.map(([s,k])=>{ const c=l.filter(r=>r.status===s), afg=false, toon=c;
+    return `<section class="pkol" data-rdrop="${esc(s)}" style="--c:${k}"><h3><span>${esc(s)}</span><b>${c.length}</b></h3><div class="pkaarten">${toon.map(r=>{ const laat=r.volgende_datum&&r.volgende_datum<=t;
+      return `<article class="pkaart" draggable="true" data-rsleep="${r.id}"><button class="pk-open" data-rel="${r.id}"><b>${esc(relNaam(r))}</b><span>${esc([r.plaats,r.soort].filter(Boolean).join(" · "))}</span>${r.volgende_actie||r.volgende_datum?`<span class="${laat?"pk-laat":""}">→ ${esc(r.volgende_actie||"Opvolgen")}${r.volgende_datum?" · "+esc(kortDatum(r.volgende_datum)):""}</span>`:""}</button>${REL_VOLGENDE[s]?`<button class="pk-vol" data-relvolgende="${r.id}" title="Naar ${esc(REL_VOLGENDE[s])}">→ ${esc(REL_VOLGENDE[s])}</button>`:""}</article>`; }).join("")}</div></section>`; }).join("")}</div>`;
 }
 async function zetRelStatus(r,s){
   const oud=r.status; if(oud===s) return;
