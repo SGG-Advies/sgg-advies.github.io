@@ -281,6 +281,12 @@ table{border-collapse:separate;border-spacing:0;border-radius:12px;overflow:hidd
 .pkaarten::-webkit-scrollbar-track{background:transparent}
 .pkaarten::-webkit-scrollbar-thumb{background:rgba(255,255,255,.3);border-radius:999px;border:2px solid transparent;background-clip:padding-box}
 @supports not selector(::-webkit-scrollbar){.pkaarten{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.35) transparent}}
+
+/* achtergrond met hoogtelijnen, zelfde als Gmail */
+html{background:#173f4a}
+body{background:transparent}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:#173f4a url("/sgg-achtergrond-poster_1.jpg") center/cover no-repeat;pointer-events:none}
+header.top{background:rgba(23,63,74,.78);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 </style>
 </head>
 <body>
