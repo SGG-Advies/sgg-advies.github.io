@@ -130,6 +130,7 @@ tbody tr{cursor:pointer}tbody tr:hover{background:#eef5f6}
 .kaartbalk .btn{background:#fff;color:var(--petrol);border-color:#b9c2c6;box-shadow:0 1px 4px rgba(0,0,0,.15);min-height:40px}
 .kaarthint{position:absolute;z-index:500;bottom:12px;left:50%;transform:translateX(-50%);background:rgba(23,63,74,.88);color:#fff;font-size:14px;padding:7px 12px;border-radius:3px;white-space:nowrap}
 .legenda{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;font-size:13px;color:var(--grijs);margin:0 0 10px}.legenda i{display:inline-block;width:22px;height:4px;vertical-align:middle;margin-right:6px;border-radius:2px}
+.fl-modus{display:inline-flex;background:#fff;border-radius:10px;padding:3px;gap:3px}.fl-modus button{border:0;background:none;font:inherit;font-size:14px;font-weight:600;color:var(--petrol);padding:0 14px;min-height:38px;border-radius:8px;cursor:pointer}.fl-modus button[aria-pressed=true]{background:var(--petrol);color:#fff}
 .fl-lijst{background:#fff;border-radius:3px;padding:14px;max-height:min(72vh,760px);overflow:auto}
 .fl-lijst h2{margin:0 0 4px;font-size:15px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--petrol)}
 .fl-cijfer{font-size:28px;font-weight:600;color:var(--petrol-d);line-height:1.1}.fl-rij{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-top:1px solid var(--lijn);cursor:pointer;background:none;border-left:0;border-right:0;border-bottom:0;width:100%;text-align:left;font:inherit;color:inherit}
@@ -409,7 +410,7 @@ function vStart(){
     ${tegel("#aanvragen",RB.rood,"Aanvragen",na,"nieuw via de website")}
     ${tegel("#dossiers",RB.oranje,"Dossiers",lopend.length,"lopend")}
     ${tegel("#agenda",RB.geel,"Agenda",S.dossiers.filter(d=>d.dOpname>=t&&d.dOpname<=plusDagen(7)).length+S.agenda.filter(a=>a.datum>=t&&a.datum<=plusDagen(7)&&!a.klaar).length,"afspraken komende 7 dagen",true)}
-    ${tegel("#flyeren",RB.groen,"Flyeren",F.straten.length,"straten geflyerd")}
+    ${tegel("#flyeren",RB.groen,"Flyeren",flStraten().length,"straten geflyerd")}
     ${tegel("/opname/",RB.blauw,"Opname-app",S.opnames.length,"adressen vastgelegd")}
     ${tegel("#facturen",RB.paars,"Facturen",teFactureren().length,"klaar om te factureren")}
   </nav>
@@ -486,7 +487,7 @@ function factuurPaneel(d){
   m.querySelector('[name=wijze][value=concept]').onchange=()=>{ bevestigd=false; m.querySelector("#fm").innerHTML=""; m.querySelector("#fOk").textContent="Maak factuur"; };
 }
 /* ============ Flyerkaart ============ */
-const F={ straten:[], wegen:new Map(), geladen:[], kaart:null, wegLaag:null, roodLaag:null, timer:null, bezig:false, grens:null };
+const F={ straten:[], wegen:new Map(), geladen:[], kaart:null, wegLaag:null, roodLaag:null, timer:null, bezig:false, grens:null, modus:(()=>{ try{ return localStorage.getItem("sgg-flmodus")==="straat"?"straat":"stuk"; }catch(e){ return "stuk"; } })() };
 const PROV=[[52.84,6.16],[53.56,7.24]];
 async function laadFlyer(){ const {data,error}=await sb.from("flyer_straten").select("*").order("datum",{ascending:false}).order("id",{ascending:false}); if(error) throw new Error("Flyerkaart: "+error.message); F.straten=data||[]; }
 function laadLeaflet(){ if(window.L) return Promise.resolve(); return new Promise((res,rej)=>{ const c=document.createElement("link"); c.rel="stylesheet"; c.href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"; document.head.appendChild(c);
@@ -494,21 +495,33 @@ function laadLeaflet(){ if(window.L) return Promise.resolve(); return new Promis
 const afstand=(a,b)=>{const R=6371e3,r=Math.PI/180,dl=(b[0]-a[0])*r,dn=(b[1]-a[1])*r,x=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x));};
 const midden=c=>c[Math.floor(c.length/2)];
 const normNaam=n=>String(n||"").toLowerCase().trim();
-function geflyerdVoor(w){ return F.straten.find(r=>normNaam(r.naam)===normNaam(w.naam)&&(r.plaats&&w.plaats?normNaam(r.plaats)===normNaam(w.plaats):afstand([r.lat,r.lon],midden(w.c[0]))<2500)); }
+/* Een straat bestaat uit losse stukken (wegvakken, van zijstraat tot zijstraat). Een stuk is gedaan als het midden ervan op een opgeslagen lijn ligt. */
+const straatSleutel=x=>normNaam(x.naam)+"|"+normNaam(x.plaats);
+const puntOpLijn=(p,l)=>{ const kx=111320*Math.cos(p[0]*Math.PI/180), ky=110574; let best=Infinity;
+  for(let i=1;i<l.length;i++){ const ax=(l[i-1][1]-p[1])*kx, ay=(l[i-1][0]-p[0])*ky, bx=(l[i][1]-p[1])*kx, by=(l[i][0]-p[0])*ky, dx=bx-ax, dy=by-ay, n=dx*dx+dy*dy, t=n?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/n)):0; best=Math.min(best,Math.hypot(ax+t*dx,ay+t*dy)); }
+  return best; };
+const halverwege=l=>{ let tot=0; for(let i=1;i<l.length;i++) tot+=afstand(l[i-1],l[i]); let rest=tot/2;
+  for(let i=1;i<l.length;i++){ const d=afstand(l[i-1],l[i]); if(d&&rest<=d){ const t=rest/d; return [l[i-1][0]+(l[i][0]-l[i-1][0])*t,l[i-1][1]+(l[i][1]-l[i-1][1])*t]; } rest-=d; } return l[0]; };
+const lijnOp=(l,doel)=>puntOpLijn(halverwege(l),doel)<2;
+const lijnenVan=r=>Array.isArray(r.geom)?r.geom:[];
+const lijnGedaan=(naam,l)=>F.straten.some(r=>normNaam(r.naam)===normNaam(naam)&&lijnenVan(r).some(x=>lijnOp(l,x)));
+const geflyerdVoor=w=>w.c.every(l=>lijnGedaan(w.naam,l));
+function flStraten(){ const m=new Map(); for(const r of F.straten){ const k=straatSleutel(r), g=m.get(k)||{sleutel:k,naam:r.naam,plaats:r.plaats||"",datum:r.datum,geom:[]}; g.geom.push(...lijnenVan(r)); if(r.datum>g.datum) g.datum=r.datum; m.set(k,g); } return [...m.values()].sort((a,b)=>String(b.datum).localeCompare(String(a.datum))); }
+const flHeel=()=>F.modus==="straat";
 const NWB="https://api.pdok.nl/rws/nationaal-wegenbestand-wegen/ogc/v1/collections/wegvakken/items";
 const wegVan=f=>{const g=f.geometry||{};const lijnen=g.type==="MultiLineString"?g.coordinates:g.type==="LineString"?[g.coordinates]:[];return {id:f.properties.wvk_id||f.id,naam:f.properties.stt_naam,plaats:f.properties.wpsnaam||"",gemeente:f.properties.gme_naam||"",c:lijnen.map(l=>l.map(p=>[p[1],p[0]]))};};
 function vFlyeren(){
-  const week=plusDagen(-6), dezeWeek=F.straten.filter(r=>r.datum>=week).length;
-  const perPlaats={}; F.straten.forEach(r=>{perPlaats[r.plaats||"Onbekend"]=(perPlaats[r.plaats||"Onbekend"]||0)+1;});
-  return `<div class="balk"><h1>Flyeren</h1></div>${fout("flyer")}
+  const week=plusDagen(-6), alle=flStraten(), dezeWeek=alle.filter(r=>r.datum>=week).length;
+  const perPlaats={}; alle.forEach(r=>{perPlaats[r.plaats||"Onbekend"]=(perPlaats[r.plaats||"Onbekend"]||0)+1;});
+  return `<div class="balk"><h1>Flyeren</h1><div class="fl-modus" role="group" aria-label="Wat markeer je met een klik?"><button type="button" data-flmodus="stuk" aria-pressed="${!flHeel()}">Per stuk</button><button type="button" data-flmodus="straat" aria-pressed="${flHeel()}">Hele straat</button></div></div>${fout("flyer")}
   <div class="flyer"><div><div class="kaartvak"><div id="kaart" role="application" aria-label="Kaart van de provincie Groningen"></div>
     <div class="kaartbalk"><input type="search" id="kaartzoek" placeholder="Zoek plaats, straat of postcode" aria-label="Zoek op de kaart"><button class="btn klein" id="mijnlocatie" type="button">Mijn locatie</button></div>
     <div class="kaarthint" id="kaarthint">Zoom in om straten aan te klikken</div><div class="melding fout" id="kaartmelding" hidden style="position:absolute;z-index:600;top:60px;left:10px;right:10px"></div></div>
     <p class="legenda" style="margin-top:8px;color:#cfe6ea"><span><i style="background:#e5574f"></i>geflyerd</span><span><i style="background:#1f5968;opacity:.5;outline:1px solid #fff"></i>nog niet (klik om te markeren)</span><span><b style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#8c6bc8;border:2px solid #fff;vertical-align:middle;margin-right:6px"></b>opname gepland</span>
     <label style="display:inline-flex;align-items:center;gap:6px;margin:0;text-transform:none;letter-spacing:0;color:#cfe6ea;font-size:13px;font-weight:600;cursor:pointer"><input type="checkbox" id="alleDossiers" ${S.alleDossiers?"checked":""} style="width:16px;height:16px;accent-color:#a6d6de"> ook andere dossiers tonen</label></p></div>
-  <aside class="fl-lijst"><h2>Geflyerd</h2><div class="fl-cijfer">${F.straten.length} <span style="font-size:15px;color:var(--grijs);font-weight:400">straten</span></div>
+  <aside class="fl-lijst"><h2>Geflyerd</h2><div class="fl-cijfer">${alle.length} <span style="font-size:15px;color:var(--grijs);font-weight:400">${alle.length===1?"straat":"straten"}</span></div>
     <p class="sub" style="margin:2px 0 10px">${dezeWeek} deze week${Object.keys(perPlaats).length?" · "+Object.entries(perPlaats).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([p,n])=>`${esc(p)} ${n}`).join(" · "):""}</p>
-    ${F.straten.length?F.straten.map(r=>`<button class="fl-rij" data-fl="${r.id}"><div><b>${esc(r.naam)}</b><small>${esc(r.plaats||"")}</small></div><span>${esc(kortDatum(r.datum))}</span></button>`).join(""):'<p class="sub">Nog niets gemarkeerd. Zoom in op de kaart en klik op een straat.</p>'}
+    ${alle.length?alle.map(r=>`<button class="fl-rij" data-fl="${esc(r.sleutel)}"><div><b>${esc(r.naam)}</b><small>${esc(r.plaats||"")} · ${r.geom.length} ${r.geom.length===1?"stuk":"stukken"}</small></div><span>${esc(kortDatum(r.datum))}</span></button>`).join(""):'<p class="sub">Nog niets gemarkeerd. Zoom in op de kaart en klik op een straat.</p>'}
   </aside></div>`;
 }
 async function initKaart(){
@@ -578,46 +591,70 @@ async function laadWegen(){
 }
 function tekenWegen(){
   const m=F.kaart; if(!m||!F.wegLaag) return; F.wegLaag.clearLayers(); if(m.getZoom()<15) return;
-  const b=m.getBounds().pad(.2);
+  const b=m.getBounds().pad(.2), perStraat=new Map();
   for(const w of F.wegen.values()){
-    if(!w.c.some(l=>l.some(c=>b.contains(c)))) continue; if(geflyerdVoor(w)) continue;
+    if(!w.c.some(l=>l.some(c=>b.contains(c)))||geflyerdVoor(w)) continue;
     const zicht=L.polyline(w.c,{color:"#1f5968",weight:3,opacity:.45,interactive:false}), raak=L.polyline(w.c,{weight:18,opacity:0,color:"#000"});
-    raak.bindTooltip(w.naam+(w.plaats?", "+w.plaats:""),{sticky:true,direction:"top",offset:[0,-6]});
-    raak.on("mouseover",()=>zicht.setStyle({weight:6,opacity:.95,color:"#e5574f"})).on("mouseout",()=>zicht.setStyle({weight:3,opacity:.45,color:"#1f5968"}));
+    const k=straatSleutel(w); if(!perStraat.has(k)) perStraat.set(k,[]); perStraat.get(k).push(zicht);
+    const kleur=st=>(flHeel()?perStraat.get(k):[zicht]).forEach(z=>z.setStyle(st));
+    raak.bindTooltip(()=>w.naam+(w.plaats?", "+w.plaats:"")+(flHeel()?" (hele straat)":" (dit stuk)"),{sticky:true,direction:"top",offset:[0,-6]});
+    raak.on("mouseover",()=>kleur({weight:6,opacity:.95,color:"#e5574f"})).on("mouseout",()=>perStraat.get(k).forEach(z=>z.setStyle({weight:3,opacity:.45,color:"#1f5968"})));
     raak.on("click",e=>{ L.DomEvent.stop(e); markeer(w,e.latlng); });
     F.wegLaag.addLayer(zicht); F.wegLaag.addLayer(raak);
   }
 }
 function tekenRood(){
   if(!F.roodLaag) return; F.roodLaag.clearLayers();
-  for(const r of F.straten){ const lijnen=Array.isArray(r.geom)?r.geom:[]; if(!lijnen.length) continue;
+  for(const r of F.straten){ const lijnen=lijnenVan(r); if(!lijnen.length) continue;
     const zicht=L.polyline(lijnen,{color:"#e5574f",weight:5,opacity:.95,interactive:false}), raak=L.polyline(lijnen,{weight:18,opacity:0});
-    raak.bindPopup(()=>{ const d=document.createElement("div"); d.innerHTML=`<b></b><br><span class="pl"></span><br>Geflyerd op <span class="dt"></span><span class="dr"></span><div class="pop-knop"><button class="btn klein licht" type="button">Ongedaan maken</button></div>`;
-      d.querySelector("b").textContent=r.naam; d.querySelector(".pl").textContent=r.plaats||""; d.querySelector(".dt").textContent=nlDatum(r.datum); d.querySelector(".dr").textContent=r.door?` door ${String(r.door).split("@")[0]}`:"";
-      d.querySelector("button").onclick=()=>ontmarkeer(r); return d; });
+    raak.on("click",e=>{ L.DomEvent.stop(e); roodPopup(r,e.latlng); });
     F.roodLaag.addLayer(zicht); F.roodLaag.addLayer(raak); }
 }
+function roodPopup(r,ll){
+  const p=[ll.lat,ll.lng], lijn=lijnenVan(r).reduce((a,l)=>{ const d=puntOpLijn(p,l); return d<a.d?{d,l}:a; },{d:Infinity,l:null}).l; if(!lijn) return;
+  const meer=F.straten.filter(x=>straatSleutel(x)===straatSleutel(r)).reduce((n,x)=>n+lijnenVan(x).length,0)>1;
+  const d=document.createElement("div"); d.innerHTML=`<b></b><br><span class="pl"></span><br>Geflyerd op <span class="dt"></span><span class="dr"></span><div class="pop-knop" style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn klein" type="button" data-w="stuk">Dit stuk weghalen</button>${meer?'<button class="btn klein licht" type="button" data-w="straat">Hele straat weghalen</button>':""}</div>`;
+  d.querySelector("b").textContent=r.naam; d.querySelector(".pl").textContent=r.plaats||""; d.querySelector(".dt").textContent=nlDatum(r.datum); d.querySelector(".dr").textContent=r.door?` door ${String(r.door).split("@")[0]}`:"";
+  d.querySelector('[data-w="stuk"]').onclick=()=>haalWeg(r,lijn); const h=d.querySelector('[data-w="straat"]'); if(h) h.onclick=()=>haalWeg(r,null);
+  // laat zien welk stuk je te pakken hebt
+  const licht=L.polyline(lijn,{color:"#173f4a",weight:9,opacity:.55,interactive:false}).addTo(F.kaart);
+  L.popup().setLatLng(ll).setContent(d).on("remove",()=>licht.remove()).openOn(F.kaart);
+}
+const flTeken=()=>{ tekenRood(); tekenWegen(); verversLijst(); };
 async function markeer(w,ll){
-  const zelfde=x=>normNaam(x.naam)===normNaam(w.naam)&&normNaam(x.plaats)===normNaam(w.plaats);
-  let lijnen=[...F.wegen.values()].filter(zelfde).flatMap(x=>x.c);
+  const heel=flHeel(), zelfde=x=>straatSleutel(x)===straatSleutel(w);
   const rond=ls=>ls.map(l=>l.map(c=>[+c[0].toFixed(5),+c[1].toFixed(5)]));
-  const rec={naam:w.naam,plaats:w.plaats,lat:+ll.lat.toFixed(5),lon:+ll.lng.toFixed(5),datum:vandaag(),door:S.user?.email||"",geom:rond(lijnen)};
-  const tmp={...rec,id:"tmp"+Date.now()}; F.straten.unshift(tmp); tekenRood(); tekenWegen(); verversLijst();
-  try{ // hele straat ophalen, ook het stuk buiten beeld
+  const nieuw=ls=>rond(ls.filter(l=>!lijnGedaan(w.naam,l)));
+  const rec={naam:w.naam,plaats:w.plaats,lat:+ll.lat.toFixed(5),lon:+ll.lng.toFixed(5),datum:vandaag(),door:S.user?.email||"",geom:nieuw(heel?[...F.wegen.values()].filter(zelfde).flatMap(x=>x.c):w.c)};
+  if(!rec.geom.length) return;
+  const tmp={...rec,id:"tmp"+Date.now()+Math.random()};
+  if(heel) try{ // ook het deel van de straat buiten beeld ophalen
     const r=await fetch(`${NWB}?f=json&limit=1000&stt_naam=${encodeURIComponent(w.naam)}${w.gemeente?"&gme_naam="+encodeURIComponent(w.gemeente):""}`); const j=await r.json();
-    const heel=(j.features||[]).map(wegVan).filter(zelfde); if(heel.length){ heel.forEach(x=>{ if(!F.wegen.has(x.id)) F.wegen.set(x.id,x); }); rec.geom=rond(heel.flatMap(x=>x.c)); }
+    const alles=(j.features||[]).map(wegVan).filter(zelfde); alles.forEach(x=>{ if(!F.wegen.has(x.id)) F.wegen.set(x.id,x); }); const g=nieuw(alles.flatMap(x=>x.c)); if(g.length) rec.geom=tmp.geom=g;
   }catch(e){}
+  F.straten.unshift(tmp); flTeken();
   const {data,error}=await sb.from("flyer_straten").insert(rec).select().single();
   F.straten=F.straten.filter(x=>x!==tmp);
-  if(error){ toast("Opslaan lukte niet: "+error.message); }
-  else { F.straten.unshift(data); toast(`${data.naam}, ${data.plaats} gemarkeerd als geflyerd`); }
-  tekenRood(); tekenWegen(); verversLijst();
+  if(error) toast("Opslaan lukte niet: "+error.message);
+  else { F.straten.unshift(data); toast(`${data.naam}, ${data.plaats}: ${heel?"hele straat":"dit stuk"} gemarkeerd`); }
+  flTeken();
 }
-async function ontmarkeer(r){
+/* lijn = alleen dat stuk weghalen; geen lijn = de hele straat */
+async function haalWeg(r,lijn){
   F.kaart?.closePopup();
-  const {error}=await sb.from("flyer_straten").delete().eq("id",r.id);
-  if(error) return toast("Ongedaan maken lukte niet: "+error.message);
-  F.straten=F.straten.filter(x=>x.id!==r.id); tekenRood(); tekenWegen(); verversLijst(); toast(`${r.naam} weer op nog niet gezet`);
+  const groep=F.straten.filter(x=>straatSleutel(x)===straatSleutel(r));
+  if(groep.some(x=>String(x.id).startsWith("tmp"))) return toast("Nog even geduld, het stuk wordt opgeslagen");
+  for(const x of groep){
+    const rest=lijn?lijnenVan(x).filter(l=>!lijnOp(l,lijn)):[]; if(lijn&&rest.length===lijnenVan(x).length) continue;
+    let over=null;
+    if(rest.length){ // eerst de rest opslaan, dan pas de oude regel verwijderen: zo raakt er niets kwijt
+      const {data,error}=await sb.from("flyer_straten").insert({naam:x.naam,plaats:x.plaats,lat:x.lat,lon:x.lon,datum:x.datum,door:x.door,geom:rest}).select().single();
+      if(error){ flTeken(); return toast("Weghalen lukte niet: "+error.message); } over=data; }
+    const {error}=await sb.from("flyer_straten").delete().eq("id",x.id);
+    if(error){ if(over) await sb.from("flyer_straten").delete().eq("id",over.id); flTeken(); return toast("Weghalen lukte niet: "+error.message); }
+    F.straten=F.straten.flatMap(y=>y.id===x.id?(over?[over]:[]):[y]);
+  }
+  flTeken(); toast(lijn?`Stuk van ${r.naam} weggehaald`:`${r.naam} weer op nog niet gezet`);
 }
 function verversLijst(){ const a=document.querySelector(".fl-lijst"); if(!a) return; const t=document.createElement("div"); t.innerHTML=vFlyeren(); const n=t.querySelector(".fl-lijst"); if(n) a.innerHTML=n.innerHTML; }
 async function zoekOpKaart(q){
@@ -1486,8 +1523,10 @@ document.addEventListener("click",async e=>{
   if(o && !e.target.closest(".modal")){ const r=+(o.dataset.open||o.dataset.r); if(S.dossiers.some(x=>x.rij===r)){ S.dTab="gegevens"; location.hash="dossier/"+r; window.scrollTo(0,0); } return; }
   const af=e.target.closest("[data-af]");
   if(af){ af.disabled=true; try{ await api("afhandelen",{id:af.dataset.af,terug:af.dataset.terug==="1"}); const a=S.aanvragen.find(x=>x.id===af.dataset.af); if(a) a.afgehandeld=af.dataset.terug!=="1"; render(); }catch(x){ af.disabled=false; toast(x.message); } return; }
+  const fm=e.target.closest("[data-flmodus]");
+  if(fm){ F.modus=fm.dataset.flmodus; try{ localStorage.setItem("sgg-flmodus",F.modus); }catch(x){} document.querySelectorAll("[data-flmodus]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.flmodus===F.modus))); return; }
   const fl=e.target.closest("[data-fl]");
-  if(fl&&F.kaart){ const r=F.straten.find(x=>String(x.id)===fl.dataset.fl); if(r&&r.geom?.length){ F.kaart.fitBounds(L.latLngBounds(r.geom.flat()),{maxZoom:17,padding:[30,30]}); document.querySelector("#kaart").scrollIntoView({behavior:"smooth",block:"center"}); } return; }
+  if(fl&&F.kaart){ const r=flStraten().find(x=>x.sleutel===fl.dataset.fl); if(r&&r.geom?.length){ F.kaart.fitBounds(L.latLngBounds(r.geom.flat()),{maxZoom:17,padding:[30,30]}); document.querySelector("#kaart").scrollIntoView({behavior:"smooth",block:"center"}); } return; }
   const ag=e.target.closest("[data-ag]");
   if(ag){ agState(); const a=vanIso(S.agDatum);
     if(ag.dataset.ag==="vandaag") S.agDatum=vandaag(); else { const r=ag.dataset.ag==="vorige"?-1:1; if(S.agView==="week") a.setDate(a.getDate()+7*r); else a.setMonth(a.getMonth()+r,1); S.agDatum=isoVan(a); }
